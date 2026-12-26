@@ -71,7 +71,8 @@ describe('the overview of the review window', () => {
       const alone = node.file.binary && node.file.status !== 'modified';
       assert.equal(activeTab?.label, alone ? node.name : `${node.name} (PR #9)`);
       const took = Date.now() - started;
-      assert.ok(took < 15_000, `${node.file.path} took ${took} ms`);
+      // Two million lines take VS Code itself up to half a minute on the slowest machines of GitHub.
+      assert.ok(took < (node.file.path === 'huge.txt' ? 60_000 : 15_000), `${node.file.path} took ${took} ms`);
     }
   });
 
