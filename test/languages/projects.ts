@@ -15,6 +15,8 @@ export interface Project {
   needs?: string[];
   /** Run in the clone before each commit, for the lockfile and packages that a real project has. */
   install?: string[];
+  /** Opens a regular project before the review, because the first use of the extension fails when it is for both sides at once. */
+  firstUse?: true;
   main: string;
   shared: string;
   interface?: string;

@@ -5,6 +5,7 @@ interface Sample {
   settings?: Record<string, unknown>;
   needs?: string[];
   install?: string[];
+  firstUse?: true;
   /** The files of one side. `Name` is Legacy or Modern, and `name` the same in lower case. */
   files: (Name: string, name: string) => Record<string, string>;
   main: string;
@@ -205,7 +206,7 @@ export const otherProjects = {
   }),
   scala: sample({
     // Otherwise Metals asks before it imports each build.
-    extensions: ['scalameta.metals'], settings: { 'metals.autoImportBuilds': 'all' }, needs: ['java'],
+    extensions: ['scalameta.metals'], settings: { 'metals.autoImportBuilds': 'all' }, needs: ['java'], firstUse: true,
     files: (Name) => ({
       'build.sbt': 'scalaVersion := "3.3.6"\n',
       'project/build.properties': 'sbt.version=1.11.7\n',

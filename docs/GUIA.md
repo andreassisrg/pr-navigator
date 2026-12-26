@@ -100,7 +100,7 @@ A navegação vem da extensão de cada linguagem, a mesma que você usa no dia a
 | Kotlin | [`JetBrains.kotlin-server`](https://marketplace.visualstudio.com/items?itemName=JetBrains.kotlin-server) | Java | sim | sim | sim |
 | Swift | [`swiftlang.swift-vscode`](https://marketplace.visualstudio.com/items?itemName=swiftlang.swift-vscode) | Swift | sim | sim | sim |
 | Dart | [`Dart-Code.dart-code`](https://marketplace.visualstudio.com/items?itemName=Dart-Code.dart-code) | Dart SDK | sim | sim | sim |
-| Scala | [`scalameta.metals`](https://marketplace.visualstudio.com/items?itemName=scalameta.metals) | Java | sim | sim | sim |
+| Scala | [`scalameta.metals`](https://marketplace.visualstudio.com/items?itemName=scalameta.metals) | Java ² | sim | sim | sim |
 | Lua | [`sumneko.lua`](https://marketplace.visualstudio.com/items?itemName=sumneko.lua) | - | sim | sim | - |
 | Elixir | [`JakeBecker.elixir-ls`](https://marketplace.visualstudio.com/items?itemName=JakeBecker.elixir-ls) | Elixir | sim | sim | - |
 | Haskell | [`haskell.haskell`](https://marketplace.visualstudio.com/items?itemName=haskell.haskell) | GHCup ² | sim | sim | - |
@@ -117,7 +117,7 @@ A navegação vem da extensão de cada linguagem, a mesma que você usa no dia a
 As marcas "sim" foram verificadas no GitHub, no Linux, com o VS Code e a extensão reais, dos dois lados da comparação, num projeto pequeno de cada linguagem. O traço em Implementação quer dizer que isso não se aplica ou não foi testado. O Perl Navigator não encontra referências.
 
 1. No Intelephense, ir para a implementação é um recurso pago.
-2. Se nunca usou a extensão neste computador, abra antes um projeto comum da linguagem e espere a instalação terminar. Na primeira vez ela instala o próprio servidor, e a revisão faria isso pelos dois lados ao mesmo tempo, o que falha em um deles.
+2. Se nunca usou a extensão neste computador, abra antes um projeto comum da linguagem e espere o `F12` funcionar nele. Na primeira vez ela instala ou prepara o próprio servidor, e a revisão faria isso pelos dois lados ao mesmo tempo, o que falha em um deles.
 3. Para achar usos de um arquivo TypeScript dentro de componentes, aceite quando a extensão oferecer ligar o plugin de TypeScript (`svelte.enable-ts-plugin`).
 
 Mais detalhes:

@@ -106,7 +106,7 @@ merged pull requests. On Windows, the files may stay until another VS Code windo
 | Kotlin | [`JetBrains.kotlin-server`](https://marketplace.visualstudio.com/items?itemName=JetBrains.kotlin-server) | Java | yes | yes | yes |
 | Swift | [`swiftlang.swift-vscode`](https://marketplace.visualstudio.com/items?itemName=swiftlang.swift-vscode) | Swift | yes | yes | yes |
 | Dart | [`Dart-Code.dart-code`](https://marketplace.visualstudio.com/items?itemName=Dart-Code.dart-code) | Dart SDK | yes | yes | yes |
-| Scala | [`scalameta.metals`](https://marketplace.visualstudio.com/items?itemName=scalameta.metals) | Java | yes | yes | yes |
+| Scala | [`scalameta.metals`](https://marketplace.visualstudio.com/items?itemName=scalameta.metals) | Java ² | yes | yes | yes |
 | Lua | [`sumneko.lua`](https://marketplace.visualstudio.com/items?itemName=sumneko.lua) | - | yes | yes | - |
 | Elixir | [`JakeBecker.elixir-ls`](https://marketplace.visualstudio.com/items?itemName=JakeBecker.elixir-ls) | Elixir | yes | yes | - |
 | Haskell | [`haskell.haskell`](https://marketplace.visualstudio.com/items?itemName=haskell.haskell) | GHCup ² | yes | yes | - |
@@ -124,8 +124,8 @@ merged pull requests. On Windows, the files may stay until another VS Code windo
 Implementation means that it does not apply or was not checked. Perl Navigator does not find references.
 
 1. Going to an implementation is a paid feature of Intelephense.
-2. If you never used the extension on this computer, open a regular project first and wait for it to install its server.
-   Otherwise it does so for both sides at the same time, and one of them fails.
+2. If you never used the extension on this computer, open a regular project first and wait until F12 works in it.
+   Otherwise it sets up its server for both sides at the same time, and one of them fails.
 3. TypeScript finds what a component uses only with `svelte.enable-ts-plugin`, which the extension offers to turn on.
 
 - For C and C++, `llvm-vs-code-extensions.vscode-clangd` also finds definitions. Without a `compile_commands.json` in the

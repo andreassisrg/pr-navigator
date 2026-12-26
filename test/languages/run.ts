@@ -17,7 +17,7 @@ const logs = join(checkout, 'out', 'languages');
 const installed = join(homedir(), '.vscode', 'extensions');
 const gradle = { version: '8.14.3', sha256: 'bd71102213493060956ec229d946beee57158dbd89d0e62b91bca0fa2c5f3531' };
 /** Only a safety net: the tests have shorter limits of their own. */
-const limit = 720_000;
+const limit = 1_200_000;
 const isMac = process.platform === 'darwin';
 
 class Skipped extends Error {}
@@ -111,6 +111,19 @@ async function userSettings(stage: string, root: string, caches: string): Promis
   return quiet;
 }
 
+/** Downloads VS Code. The network of the machines of GitHub fails now and then. */
+async function download(): Promise<string> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await downloadAndUnzipVSCode(process.env['VSCODE_TEST_VERSION'] ?? 'stable');
+    } catch (error) {
+      if (attempt === 3) throw error;
+      console.error(error);
+      await new Promise((done) => setTimeout(done, 10_000));
+    }
+  }
+}
+
 async function run(stage: string, vscodeExecutablePath: string): Promise<void> {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'prl-')));
   const port = await freePort();
@@ -150,13 +163,13 @@ async function run(stage: string, vscodeExecutablePath: string): Promise<void> {
     const { workspaceFile } = session;
 
     const log = createWriteStream(join(logs, `${stage}.log`));
-    await runTests({
+    const launch = (suite: string, opened: string) => runTests({
       vscodeExecutablePath,
       extensionDevelopmentPath: checkout,
       extensionTestsPath: join(checkout, 'out', 'test', 'integration', 'index.js'),
       enableWorkspaceTrust: stage === 'restricted',
       extensionTestsEnv: {
-        PR_REVIEWER_STAGE: stage === 'restricted' ? 'languagesRestricted' : 'languages',
+        PR_REVIEWER_STAGE: suite,
         PR_REVIEWER_LANGUAGE: stage,
         PR_REVIEWER_CACHES: caches,
         // Keeps the caches of the user as they are.
@@ -165,10 +178,16 @@ async function run(stage: string, vscodeExecutablePath: string): Promise<void> {
         GOCACHE: join(caches, 'go', 'build'),
         GOPLSCACHE: join(caches, 'go', 'gopls'),
       },
-      launchArgs: [workspaceFile, '--extensions-dir', join(root, 'x'), '--user-data-dir', join(root, 'u'), `--remote-debugging-port=${port}`],
+      launchArgs: [opened, '--extensions-dir', join(root, 'x'), '--user-data-dir', join(root, 'u'), `--remote-debugging-port=${port}`],
       stdout: log,
       stderr: log,
     });
+    if (known[stage]?.firstUse) {
+      const regular = join(root, 'regular');
+      git(root, 'clone', '-q', remote, regular);
+      await launch('languagesFirstUse', regular);
+    }
+    await launch(stage === 'restricted' ? 'languagesRestricted' : 'languages', workspaceFile);
   } catch (error) {
     // What the extensions themselves wrote.
     const written = join(root, 'u', 'logs');
@@ -204,7 +223,7 @@ async function main(): Promise<void> {
   const unknown = queue.filter((stage) => stage !== 'restricted' && !Object.hasOwn(known, stage));
   if (unknown.length > 0) throw new Error(`Unknown: ${unknown.join(', ')}. Choose from ${Object.keys(known).join(', ')}, restricted`);
   let failed = false;
-  const vscodeExecutablePath = await downloadAndUnzipVSCode(process.env['VSCODE_TEST_VERSION'] ?? 'stable');
+  const vscodeExecutablePath = await download();
   const worker = async () => {
     for (let stage = queue.shift(); stage; stage = queue.shift()) {
       const started = Date.now();
