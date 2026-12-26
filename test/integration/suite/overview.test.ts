@@ -57,7 +57,9 @@ describe('the overview of the review window', () => {
     assert.equal(review.changedFiles.provideFileDecoration(vscode.Uri.joinPath(folder('PR #9'), 'src/app/main.ts')), undefined);
   });
 
-  it('opens every kind of file, following it in the tree', async () => {
+  it('opens every kind of file, following it in the tree', async function () {
+    // Each file has a limit of its own below. All of them together take a while on the slower machines of GitHub.
+    this.timeout(120_000);
     for (const node of files()) {
       const { command } = review.changedFiles.getTreeItem(node);
       if (node.kind !== 'file' || !command) continue;
