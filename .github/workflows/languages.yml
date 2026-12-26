@@ -34,11 +34,14 @@ jobs:
         run: sudo apt-get update -q && sudo apt-get install -yq clangd
       - if: matrix.language == 'ruby'
         # The server is there, as for anyone who used the extension before. On its first use, it is installed for both
-        # sides at the same time, and one of the installations fails.
+        # sides at the same time, and one of the installations fails. The extension adds these two gems to the project and
+        # wants the newest version of all they need, which `gem install` does not bring when Ruby comes with an older one.
         run: |
           bin=$(ls -d /opt/hostedtoolcache/Ruby/3.4.*/x64/bin)
           echo "$bin" >> "$GITHUB_PATH"
-          "$bin/gem" install ruby-lsp --no-document
+          mkdir "$RUNNER_TEMP/ruby" && cd "$RUNNER_TEMP/ruby"
+          printf 'source "https://rubygems.org"\ngem "ruby-lsp"\ngem "debug"\n' > Gemfile
+          PATH="$bin:$PATH" bundle install
       - if: matrix.language == 'haskell'
         # For the same reason as Ruby.
         run: ghcup install hls latest --set && ghcup install stack latest --set && ghcup install cabal latest --set
