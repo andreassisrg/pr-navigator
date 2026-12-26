@@ -251,7 +251,7 @@ Creating and merging pull requests, editing code and applying suggestions are no
 - `npm ci && npm run build`, then F5 in VS Code, runs the extension from the source
 - `npm run lint`
 - `npm test`
-- `npm run test:integration` runs the extension in a real VS Code
+- `npm run test:integration` runs the extension in a real VS Code. CI runs it on Linux, Windows and macOS (Intel)
 - `npm run test:languages -- rust` checks navigation in Rust with its real extension, on macOS or Linux. The projects are in
   `test/languages`, and `restricted` checks that nothing runs before the window is trusted. It copies the extensions
   installed on your machine and downloads the others, but the servers may write to your caches. On GitHub, the **Languages**
