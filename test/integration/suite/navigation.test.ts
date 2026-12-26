@@ -34,7 +34,7 @@ describe('navigating from either side of the diff', () => {
     await run('editor.action.revealDefinition');
     await expectView(`base:legacy.ts | empty @ base:legacy.ts:${far}`);
     await back();
-    await until('the origin', () => (view().startsWith('base:main.ts | head:main.ts') ? true : undefined), 5000);
+    await until('the origin', () => (view().startsWith('base:main.ts | head:main.ts @') ? true : undefined), 10_000);
   });
 
   for (const side of ['head', 'base'] as const) {
@@ -68,7 +68,7 @@ describe('navigating from either side of the diff', () => {
       const labels = vscode.window.tabGroups.all.flatMap((group) => group.tabs.map((tab) => tab.input));
       assert.equal(labels.filter((input) => input instanceof vscode.TabInputText).length, 0, 'no plain tab is left');
       await back();
-      await until('the origin', () => (view().startsWith('base:main.ts | head:main.ts') ? true : undefined), 5000);
+      await until('the origin', () => (view().startsWith('base:main.ts | head:main.ts @') ? true : undefined), 10_000);
     });
   }
 

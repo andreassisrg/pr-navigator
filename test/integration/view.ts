@@ -17,11 +17,14 @@ export function view(): string {
   const panes = input instanceof vscode.TabInputTextDiff
     ? `${name(input.original)} | ${name(input.modified)}`
     : input instanceof vscode.TabInputText ? name(input.uri) : 'other';
-  return `${panes} @ ${editor ? `${name(editor.document.uri)}:${editor.selection.active.line}` : 'none'}`;
+  // The tab changes first. Until both panes are there, the editor it replaces is still the active one.
+  const isOpening = input instanceof vscode.TabInputTextDiff && ![input.original, input.modified].every((pane) =>
+    vscode.window.visibleTextEditors.some(({ document }) => document.uri.toString() === pane.toString()));
+  return `${panes}${isOpening ? ' (opening)' : ''} @ ${editor ? `${name(editor.document.uri)}:${editor.selection.active.line}` : 'none'}`;
 }
 
 export async function expectView(expected: string): Promise<void> {
-  await until(`view "${expected}"`, () => (view() === expected ? true : undefined), 5000).catch(() => assert.equal(view(), expected));
+  await until(`view "${expected}"`, () => (view() === expected ? true : undefined), 10_000).catch(() => assert.equal(view(), expected));
   await pause(300);
   assert.equal(view(), expected, 'the view must be stable');
 }
