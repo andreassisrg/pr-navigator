@@ -1,13 +1,14 @@
-# PR Reviewer
+# PR Navigator
 
 A VS Code extension for reviewing GitHub pull requests with native code navigation on both sides of the diff.
 
-A review opens in its own window, with the base and the pull request side by side as real files. The language extensions
+A review takes the place of the project in your window, with the base and the pull request side by side as real files. The language extensions
 you already have analyze both versions. Going to a definition, implementation or type from either side opens the
 destination as a comparison too, with the cursor on the side you came from. Your clone, branch and uncommitted work are not
 touched.
 
-You can also read and write review comments, see the description and the checks, and approve, request changes or comment.
+You can also read and write review comments, mark files as viewed, see the checks and whether it can be merged, resolve
+conflicts, and approve, request changes or comment.
 
 > Early development. It is not on the Marketplace.
 
@@ -16,7 +17,7 @@ Guia em português, com instalação, uso e publicação: [docs/GUIA.md](docs/GU
 ## Requirements
 
 - VS Code 1.148 or later, on the desktop. VS Code for the Web does not work. Remote windows may work, but are not tested.
-- Git, and a local clone of the repository.
+- Git, and a local clone of the repository. Resolving conflicts needs Git 2.38 or later.
 - A GitHub account on github.com. GitHub Enterprise Server is not supported.
 - The language extension of the code you review. See [Languages](#languages).
 - Memory for two copies of the project. See [Performance](#performance).
@@ -34,24 +35,27 @@ npm run package
 ```
 
 Then run **Extensions: Install from VSIX...** in VS Code and choose the `.vsix` file, or run
-`code --install-extension pr-reviewer-0.1.0.vsix`.
+`code --install-extension pr-navigator-0.1.0.vsix`.
 
 ## First use
 
 1. Open the folder of your clone in VS Code.
-2. Open **PR Reviewer** in the activity bar and choose **Sign In**. VS Code handles the GitHub sign-in.
+2. Open **PR Navigator** in the activity bar and choose **Sign In**. VS Code handles the GitHub sign-in.
 3. Pick a pull request. They are grouped into the ones waiting for your review, the ones you created and all that are open.
-   **PR Reviewer: Open Pull Request for Review...** opens one by its number, also when it is closed.
-4. The review opens in a new window, in Restricted Mode. You can read and comment right away.
+   **PR Navigator: Open Pull Request for Review...** opens one by its number, also when it is closed.
+4. The review opens in the same window, in Restricted Mode. You can read and comment right away. When a terminal in use, a
+   debugging session or unsaved files would be lost, the extension asks first and offers a new window.
 5. To navigate the code, trust the window with **Manage Workspace Trust**, if you trust the pull request. See
    [Security](#security).
 
 ## Reviewing
 
-- **Pull Request** shows the state, author, branches, description and checks of the commit under review.
-  Pending checks are refreshed every 30 seconds while the view is visible.
-- **Changed Files** shows added files in green, deleted in red, modified in yellow and renamed in blue. The colors can be
-  changed through `workbench.colorCustomizations`, as in `prReviewer.addedForeground`.
+- The status bar shows the state of the pull request, whether it can be merged, its checks and how many files you viewed.
+  Click the number for a page with the description, author, branches and checks. Pending checks are refreshed every 30
+  seconds while the window is focused.
+- The checkbox of a file marks it as **Viewed** on GitHub too, and marks made on the website show up here.
+- The list of files shows added files in green, deleted in red, modified in yellow and renamed in blue. The colors can be
+  changed through `workbench.colorCustomizations`, as in `prNavigator.addedForeground`.
 - The usual shortcuts and menus for definitions, declarations, type definitions, implementations and references work on
   both sides. Results come only from the side you started on. A file that exists on one side only is shown next to an
   empty one, and library code opens as a regular file.
@@ -71,25 +75,39 @@ If sending fails, the text stays in the editor so that you can try again.
 
 ## Submitting a review
 
-**PR Reviewer: Submit Review...**, also in the status bar with the number of drafts, approves, requests changes or
+**PR Navigator: Submit Review...**, also in the status bar with the number of drafts, approves, requests changes or
 comments. It includes the drafts of your pending review on GitHub, even one started on the website. The review stays
 on the commit you were looking at, and you are asked first when the pull request has newer ones. On your own pull request
 GitHub only lets you comment.
 
+## Resolving conflicts
+
+When the pull request conflicts with its base branch and you can push to its branch, **Resolve Conflicts** merges both in the
+review's own folder. Text files open in the merge editor of VS Code. For binary files, and files deleted on one side, you
+choose a version. **Commit and Push...** then adds one merge commit to the branch of the pull request, after a dialog that
+names the repository and the branch. It never replaces existing commits, and GitHub refuses it when the branch has moved on.
+
+Conflicts that involve renames on both sides, folders or submodules have to be resolved in your clone. The commit uses the
+name and email of your Git, is not signed, and does not run the hooks of your clone.
+
 ## Updating a review
 
 A review keeps showing the version you opened. When the pull request gets new commits, a message offers to update it, and
-**PR Reviewer: Update Review** does the same. Pending comments stay on GitHub, and text you have not sent moves along with
+**PR Navigator: Update Review** does the same. Pending comments stay on GitHub, and text you have not sent moves along with
 its lines. If an update fails or is cancelled, the previous version stays.
 
 ## Finishing a review
 
-**PR Reviewer: Finish Review** closes the window and removes its files from this computer, never anything in your clone.
+**PR Navigator: Finish Review** brings your project back and removes the files of the review from this computer, never
+anything in your clone. **Back to Project** keeps the review for later.
 What a language server writes after that is removed the next time you open VS Code.
-In your other windows, **Reviews on This Computer** lists what is still on disk and can remove the reviews of closed and
+In your project, **Reviews on This Computer** lists what is still on disk, opens it again and can remove the reviews of closed and
 merged pull requests. On Windows, the files may stay until another VS Code window opens.
 
 ## Languages
+
+The languages below add up to about 98% of the [PYPL index](https://pypl.github.io/PYPL.html) of December 2026, which counts
+searches for tutorials and leaves out HTML, CSS and SQL.
 
 | Language | Extension | Also needs | Definition | References | Implementation |
 |---|---|---|---|---|---|
@@ -99,6 +117,7 @@ merged pull requests. On Windows, the files may stay until another VS Code windo
 | Java | [`redhat.java`](https://marketplace.visualstudio.com/items?itemName=redhat.java) | - | yes | yes | yes |
 | Go | [`golang.go`](https://marketplace.visualstudio.com/items?itemName=golang.go) | `gopls` | yes | yes | yes |
 | C, C++ | [`ms-vscode.cpptools`](https://marketplace.visualstudio.com/items?itemName=ms-vscode.cpptools) | - | yes | yes | - |
+| Objective-C | [`llvm-vs-code-extensions.vscode-clangd`](https://marketplace.visualstudio.com/items?itemName=llvm-vs-code-extensions.vscode-clangd) | `clangd` | yes | ⁴ | - |
 | C# | [`ms-dotnettools.csharp`](https://marketplace.visualstudio.com/items?itemName=ms-dotnettools.csharp) | .NET SDK | yes | yes | yes |
 | PHP | [`bmewburn.vscode-intelephense-client`](https://marketplace.visualstudio.com/items?itemName=bmewburn.vscode-intelephense-client) | - | yes | yes | ¹ |
 | Ruby | [`Shopify.ruby-lsp`](https://marketplace.visualstudio.com/items?itemName=Shopify.ruby-lsp) | Ruby 3 ² | yes | yes | - |
@@ -119,6 +138,9 @@ merged pull requests. On Windows, the files may stay until another VS Code windo
 | Shell script (Bash) | [`mads-hartmann.bash-ide-vscode`](https://marketplace.visualstudio.com/items?itemName=mads-hartmann.bash-ide-vscode) | - | yes | yes | - |
 | Zig | [`ziglang.vscode-zig`](https://marketplace.visualstudio.com/items?itemName=ziglang.vscode-zig) | - | yes | yes | - |
 | PowerShell | [`ms-vscode.PowerShell`](https://marketplace.visualstudio.com/items?itemName=ms-vscode.PowerShell) | PowerShell | yes | yes | - |
+| Ada | [`AdaCore.ada`](https://marketplace.visualstudio.com/items?itemName=AdaCore.ada) | - | yes ⁵ | yes | - |
+| HTML | [`pucelle.vscode-css-navigation`](https://marketplace.visualstudio.com/items?itemName=pucelle.vscode-css-navigation) | - | yes ⁶ | yes | - |
+| CSS | [`pucelle.vscode-css-navigation`](https://marketplace.visualstudio.com/items?itemName=pucelle.vscode-css-navigation) | - | yes ⁶ | yes | - |
 
 "Yes" was checked on Linux with VS Code and the real extension, on both sides of a review of a small project. A dash under
 Implementation means that it does not apply or was not checked. Perl Navigator does not find references.
@@ -127,11 +149,16 @@ Implementation means that it does not apply or was not checked. Perl Navigator d
 2. If you never used the extension on this computer, open a regular project first and wait until F12 works in it.
    Otherwise it sets up its server for both sides at the same time, and one of them fails.
 3. TypeScript finds what a component uses only with `svelte.enable-ts-plugin`, which the extension offers to turn on.
+4. Without a `compile_commands.json` in the repository, `clangd` finds references only in open files.
+5. On both sides when each has exactly one `.gpr` file in its top folder. Otherwise the extension loads one side only.
+6. From a class in HTML to its rule in CSS, and from `var(--name)` to its definition.
 
 - For C and C++, `llvm-vs-code-extensions.vscode-clangd` also finds definitions. Without a `compile_commands.json` in the
   repository, it finds references only in open files.
 - For C#, the review hides `.sln` and `.slnx` files from the explorer and search, because the extension would ask for one of
   the two solutions and load only that side. C# Dev Kit was not tested.
+- SQL files can be read and commented, but we found no extension that navigates between them.
+  `sqllens` did not find a table created in another file.
 - For Kotlin, `fwcd.kotlin` did not find anything in our checks.
 
 Other languages work as far as their extensions support two copies of a project in one window.
@@ -140,7 +167,7 @@ Other languages work as far as their extensions support two copies of a project 
 
 For JavaScript, TypeScript and Python, each side of the review reuses the packages installed in your clone when its
 lockfile is the same. Otherwise the extension offers to install them inside the review's own folder. It always asks
-first and shows the exact commands. **PR Reviewer: Install Dependencies...** brings the question back.
+first and shows the exact commands. **PR Navigator: Install Dependencies...** brings the question back.
 
 The other languages use the shared caches of your user, and their extensions may download what is missing.
 
@@ -168,17 +195,17 @@ A pull request is someone else's code. This is what the extension does about it:
 
 ### What is stored
 
-- Each review is a folder in the extension's global storage, `User/globalStorage/andreassisrg.pr-reviewer/sessions` inside
+- Each review is a folder in the extension's global storage, `User/globalStorage/andreassisrg.pr-navigator/sessions` inside
   the data folder of VS Code. It holds both versions of the code, the title, author and commits of the pull request, the path
   of your clone and any dependencies installed for the review. It reads Git objects from your clone instead of copying them,
-  so deleting or moving the clone breaks the review.
+  so deleting or moving the clone breaks the review. While you resolve conflicts, it also holds the merge.
 - Draft comments are stored on GitHub, in your pending review. Text you have not sent exists only in the window.
 - The GitHub token stays in VS Code, which provides it when needed. The extension never writes it to disk or to its log.
   VS Code asks GitHub for the `repo` scope, which includes private repositories.
 
 ### Network access
 
-The extension talks to `api.github.com` and fetches commits from `github.com`. Descriptions load images from
+The extension talks to `api.github.com` and fetches commits from `github.com`. It pushes only the merge commit you confirm. Descriptions load images from
 `githubusercontent.com`. An open review looks for new commits about every two minutes while its window is focused. There is
 no telemetry. Package managers and language extensions make their own connections.
 
@@ -244,14 +271,14 @@ Measured with changes of real pull requests on an Apple Silicon Mac with 8 cores
 - After the pull request gets new commits, new draft comments need an updated review, because GitHub would place them on the
   latest commit.
 
-Creating and merging pull requests, editing code and applying suggestions are not supported.
+Creating and merging pull requests, editing code outside of conflicts and applying suggestions are not supported.
 
 ## Development
 
 - `npm ci && npm run build`, then F5 in VS Code, runs the extension from the source
 - `npm run lint`
 - `npm test`
-- `npm run test:integration` runs the extension in a real VS Code. CI runs it on Linux, Windows and macOS (Intel)
+- `npm run test:integration` (or `-- conflicts` for one part) runs the extension in a real VS Code. CI runs it on Linux, Windows and macOS (Intel)
 - `npm run test:languages -- rust` checks navigation in Rust with its real extension, on macOS or Linux. The projects are in
   `test/languages`, and `restricted` checks that nothing runs before the window is trusted. It copies the extensions
   installed on your machine and downloads the others, but the servers may write to your caches. On GitHub, the **Languages**

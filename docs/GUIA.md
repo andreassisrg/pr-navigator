@@ -1,12 +1,14 @@
-# Guia do PR Reviewer
+# Guia do PR Navigator
 
 Como instalar, usar e publicar a extensão. A referência completa, com limites e desempenho, está no [README](../README.md), em inglês.
 
 - [Instalar](#instalar)
 - [Revisar seu primeiro PR](#revisar-seu-primeiro-pr)
+- [A tela da revisão](#a-tela-da-revisão)
 - [Navegar pelo código](#navegar-pelo-código)
 - [Comentar e enviar a revisão](#comentar-e-enviar-a-revisão)
-- [Atualizar e finalizar](#atualizar-e-finalizar)
+- [Resolver conflitos](#resolver-conflitos)
+- [Voltar ao projeto, atualizar e finalizar](#voltar-ao-projeto-atualizar-e-finalizar)
 - [Linguagens](#linguagens)
 - [Quando algo não funciona](#quando-algo-não-funciona)
 - [Publicar no Marketplace](#publicar-no-marketplace)
@@ -21,24 +23,52 @@ Na pasta deste projeto:
 ```sh
 npm ci
 npm run package
-code --install-extension pr-reviewer-0.1.0.vsix
+code --install-extension pr-navigator-0.1.0.vsix
 ```
 
 Se preferir, em vez do último comando, abra a paleta do VS Code (`Cmd+Shift+P` ou `Ctrl+Shift+P`), escolha **Extensions: Install from VSIX...** e selecione o arquivo.
 
 Para trocar por uma versão que você acabou de gerar, repita os dois últimos comandos e recarregue a janela com **Developer: Reload Window**. Se o número da versão não mudou, acrescente `--force` ao último.
 
+### Se você usava o "PR Reviewer"
+
+É a mesma extensão, com nome novo, mas o VS Code a trata como outra. Finalize as revisões abertas na antiga e desinstale-a, na aba de extensões ou com:
+
+```sh
+code --uninstall-extension andreassisrg.pr-reviewer
+```
+
 ## Revisar seu primeiro PR
 
 1. Abra no VS Code a pasta do seu clone.
-2. Clique no ícone **PR Reviewer** na barra lateral e depois em **Sign In**. O próprio VS Code faz o login no GitHub.
-3. Escolha um PR na lista. Ela separa os que esperam sua revisão, os que você criou e todos os abertos. Para abrir pelo número, inclusive um PR já fechado, use **PR Reviewer: Open Pull Request for Review...** na paleta.
-4. A revisão abre em outra janela: a versão antiga à esquerda e a do PR à direita. Verde é o que entrou, vermelho é o que saiu.
+2. Clique no ícone **PR Navigator** na barra lateral e depois em **Sign In**. O próprio VS Code faz o login no GitHub.
+3. Escolha um PR na lista. Ela separa os que esperam sua revisão, os que você criou e todos os abertos. Para abrir pelo número, inclusive um PR já fechado, use **PR Navigator: Open Pull Request for Review...** na paleta.
+4. A revisão abre nesta mesma janela, no lugar do projeto: a versão antiga à esquerda e a do PR à direita. Verde é o que entrou, vermelho é o que saiu.
 5. Um aviso diz que a navegação está desligada, porque a janela ainda não é confiável. Se você confia no autor, clique em **Manage Workspace Trust** e depois em **Trust**.
 
 > **Por que ele pergunta?** O PR é código de outra pessoa. Para navegar, as extensões de linguagem precisam analisá-lo, e algumas executam partes dele, como os scripts do Gradle. Ler e comentar funciona sem confiar.
 
+Trocar de projeto recarrega a janela. Se houver terminal em uso, depuração ou arquivo não salvo, a extensão avisa antes e oferece abrir a revisão em uma janela nova.
+
 Seu clone, sua branch e suas mudanças não são alterados. A revisão usa uma cópia separada, só de leitura.
+
+## A tela da revisão
+
+A barra lateral fica só com os arquivos. O resto está na barra de status, embaixo:
+
+| Item | O que mostra | Ao clicar |
+|---|---|---|
+| `#243 Open` | número e estado do PR | abre uma página com título, autor, branches, verificações, descrição e o link do GitHub |
+| `Ready to merge`, `Conflicts`, `Review required`... | se o PR pode ser integrado, e o que falta | abre a mesma página |
+| `2 failed`, `3 pending`... | verificações (CI), quando existem | lista cada uma |
+| `12/30` | arquivos que você já viu | vai para a lista de arquivos |
+| `Submit Review` | rascunhos à espera de envio | envia a revisão |
+
+A extensão mostra o estado do merge, mas não faz o merge do PR. Isso continua no GitHub.
+
+### Marcar arquivos como vistos
+
+Marque a caixa ao lado do arquivo, ou use o ícone de olho no topo do editor. O nome do arquivo fica acinzentado na lista e a contagem avança. É a mesma marca "Viewed" do GitHub: o que você marca aqui aparece lá, e o contrário também. Quando um arquivo muda, o próprio GitHub tira a marca.
 
 ## Navegar pelo código
 
@@ -58,9 +88,9 @@ A busca acontece no lado em que está o cursor, e o destino abre comparado com o
 - Só existe no lado antigo: o lado novo fica vazio.
 - É de uma biblioteca: abre como um arquivo comum.
 
-A lista **Changed Files** mostra os arquivos do PR: verde para adicionado, vermelho para apagado, amarelo para modificado e azul para renomeado. As setas no topo dela passam para o próximo arquivo ou o anterior.
+Na lista de arquivos, verde é adicionado, vermelho é apagado, amarelo é modificado e azul é renomeado. As setas no topo dela passam para o próximo arquivo ou o anterior.
 
-Se o projeto usa pacotes de JavaScript, TypeScript ou Python e o seu clone não tem os mesmos instalados, a extensão oferece instalá-los só para a revisão. Ela mostra os comandos antes e avisa que podem executar código do PR. Para rever essa pergunta, use **PR Reviewer: Install Dependencies...**.
+Se o projeto usa pacotes de JavaScript, TypeScript ou Python e o seu clone não tem os mesmos instalados, a extensão oferece instalá-los só para a revisão. Ela mostra os comandos antes e avisa que podem executar código do PR. Para rever essa pergunta, use **PR Navigator: Install Dependencies...**.
 
 ## Comentar e enviar a revisão
 
@@ -69,21 +99,38 @@ Se o projeto usa pacotes de JavaScript, TypeScript ou Python e o seu clone não 
    - **Start Review** guarda o comentário como rascunho no GitHub. Ninguém o vê até você enviar a revisão.
    - **Add Comment** publica na hora.
    - **Add to Review** aparece no lugar dos dois quando você já tem uma revisão em rascunho.
-3. Para terminar, use **PR Reviewer: Submit Review...**, que também está na barra de status. Escolha aprovar, pedir mudanças ou só comentar.
+3. Para terminar, use **PR Navigator: Submit Review...**, que também está na barra de status. Escolha aprovar, pedir mudanças ou só comentar.
 
 Você também pode responder, resolver e reabrir conversas. No seu próprio PR, o GitHub só deixa comentar.
 
-> **Cuidado:** texto que você digitou e não enviou se perde se a janela for fechada diretamente. **Finish Review** avisa antes.
+> **Cuidado:** texto que você digitou e não enviou se perde se a janela for fechada diretamente. **Finish Review** e **Back to Project** avisam antes.
 
-## Atualizar e finalizar
+## Resolver conflitos
 
-- **PR Reviewer: Update Review** traz os commits novos. A extensão avisa quando eles existem, e nada muda até você aceitar.
-- **PR Reviewer: Finish Review** fecha a janela e apaga a cópia usada na revisão.
-- **Reviews on This Computer**, na janela do seu projeto, lista as revisões que ainda ocupam disco. Dali você remove as de PRs já fechados.
+Quando o PR conflita com a branch de destino, aparece a seção **Conflicts** acima dos arquivos. Ela só permite resolver se a sua conta pode enviar commits para a branch do PR.
+
+1. Clique em **Resolve Conflicts**. A extensão junta as duas branches em uma área separada, sem tocar no seu clone.
+2. Clique em cada arquivo. Nos de texto abre o editor de merge do VS Code: o PR à esquerda, a branch de destino à direita e o resultado embaixo, que você pode editar.
+3. Quando o resultado estiver bom, clique no **✓** no topo do editor (**Mark as Resolved**). O próximo arquivo abre sozinho.
+4. Nos arquivos binários, ou apagados em um dos lados, você escolhe qual versão fica.
+5. Com todos resolvidos, clique em **Commit and Push...**. A confirmação mostra o repositório e a branch. **Nada sai do seu computador antes de você confirmar.**
+
+O envio acrescenta um commit de merge à branch do PR, com o nome e o e-mail do seu Git. Nenhum commit existente é alterado. Se alguém enviar algo antes de você, o GitHub recusa e a extensão pede para atualizar a revisão.
+
+Precisa do Git 2.38 ou mais novo. Conflitos entre arquivos movidos, pastas ou submódulos precisam ser resolvidos no seu clone. O commit não é assinado e não roda os hooks do seu repositório.
+
+## Voltar ao projeto, atualizar e finalizar
+
+- **Back to Project**, o ícone de casa no topo da lista de arquivos, volta ao projeto e guarda a revisão para depois. Os ícones aparecem ao passar o mouse.
+- **PR Navigator: Finish Review** apaga a cópia usada na revisão e volta ao projeto, com a lista de PRs.
+- **PR Navigator: Update Review** traz os commits novos. A extensão avisa quando eles existem, e nada muda até você aceitar.
+- **Reviews on This Computer**, na janela do seu projeto, lista as revisões guardadas. Clique em uma para continuar, ou remova as de PRs já fechados.
 
 ## Linguagens
 
-A navegação vem da extensão de cada linguagem, a mesma que você usa no dia a dia. Quando ela falta, o PR Reviewer oferece mostrá-la ao não encontrar um resultado.
+As linguagens da tabela somam cerca de 98% do índice [PYPL](https://pypl.github.io/PYPL.html) de dezembro de 2026, que mede buscas por tutoriais no mundo todo. Ele não inclui HTML, CSS nem SQL.
+
+A navegação vem da extensão de cada linguagem, a mesma que você usa no dia a dia. Quando ela falta, o PR Navigator oferece mostrá-la ao não encontrar um resultado.
 
 | Linguagem | Extensão | Precisa ter instalado | Definição | Referências | Implementação |
 |---|---|---|---|---|---|
@@ -93,6 +140,7 @@ A navegação vem da extensão de cada linguagem, a mesma que você usa no dia a
 | Java | [`redhat.java`](https://marketplace.visualstudio.com/items?itemName=redhat.java) | - | sim | sim | sim |
 | Go | [`golang.go`](https://marketplace.visualstudio.com/items?itemName=golang.go) | `gopls` | sim | sim | sim |
 | C, C++ | [`ms-vscode.cpptools`](https://marketplace.visualstudio.com/items?itemName=ms-vscode.cpptools) | - | sim | sim | - |
+| Objective-C | [`llvm-vs-code-extensions.vscode-clangd`](https://marketplace.visualstudio.com/items?itemName=llvm-vs-code-extensions.vscode-clangd) | `clangd` | sim | ⁴ | - |
 | C# | [`ms-dotnettools.csharp`](https://marketplace.visualstudio.com/items?itemName=ms-dotnettools.csharp) | .NET SDK | sim | sim | sim |
 | PHP | [`bmewburn.vscode-intelephense-client`](https://marketplace.visualstudio.com/items?itemName=bmewburn.vscode-intelephense-client) | - | sim | sim | ¹ |
 | Ruby | [`Shopify.ruby-lsp`](https://marketplace.visualstudio.com/items?itemName=Shopify.ruby-lsp) | Ruby 3 ² | sim | sim | - |
@@ -113,18 +161,25 @@ A navegação vem da extensão de cada linguagem, a mesma que você usa no dia a
 | Shell script (Bash) | [`mads-hartmann.bash-ide-vscode`](https://marketplace.visualstudio.com/items?itemName=mads-hartmann.bash-ide-vscode) | - | sim | sim | - |
 | Zig | [`ziglang.vscode-zig`](https://marketplace.visualstudio.com/items?itemName=ziglang.vscode-zig) | - | sim | sim | - |
 | PowerShell | [`ms-vscode.PowerShell`](https://marketplace.visualstudio.com/items?itemName=ms-vscode.PowerShell) | PowerShell | sim | sim | - |
+| Ada | [`AdaCore.ada`](https://marketplace.visualstudio.com/items?itemName=AdaCore.ada) | - | sim ⁵ | sim | - |
+| HTML | [`pucelle.vscode-css-navigation`](https://marketplace.visualstudio.com/items?itemName=pucelle.vscode-css-navigation) | - | sim ⁶ | sim | - |
+| CSS | [`pucelle.vscode-css-navigation`](https://marketplace.visualstudio.com/items?itemName=pucelle.vscode-css-navigation) | - | sim ⁶ | sim | - |
 
 As marcas "sim" foram verificadas no GitHub, no Linux, com o VS Code e a extensão reais, dos dois lados da comparação, num projeto pequeno de cada linguagem. O traço em Implementação quer dizer que isso não se aplica ou não foi testado. O Perl Navigator não encontra referências.
 
 1. No Intelephense, ir para a implementação é um recurso pago.
 2. Se nunca usou a extensão neste computador, abra antes um projeto comum da linguagem e espere o `F12` funcionar nele. Na primeira vez ela instala ou prepara o próprio servidor, e a revisão faria isso pelos dois lados ao mesmo tempo, o que falha em um deles.
 3. Para achar usos de um arquivo TypeScript dentro de componentes, aceite quando a extensão oferecer ligar o plugin de TypeScript (`svelte.enable-ts-plugin`).
+4. Sem um `compile_commands.json` no repositório, o `clangd` só acha referências em arquivos abertos.
+5. Dos dois lados, quando cada um tem um único arquivo `.gpr` na pasta principal. Senão, a extensão de Ada carrega só um dos lados.
+6. De uma classe no HTML para a regra no CSS, e de `var(--nome)` para onde ela foi definida.
 
 Mais detalhes:
 
 - **C e C++:** o `clangd` também funciona para ir à definição. Sem um `compile_commands.json` no repositório, ele só acha referências em arquivos abertos.
 - **C#:** a revisão esconde os arquivos `.sln` e `.slnx` da lista de arquivos do VS Code, para que os projetos dos dois lados sejam carregados. O C# Dev Kit não foi testado.
 - **Kotlin:** a extensão antiga, `fwcd.kotlin`, não encontrou nada nos testes. Use a da JetBrains, que pede sua região e a preferência de envio de dados antes de começar.
+- **SQL:** você vê as mudanças com cores e comenta normalmente, mas não achamos uma extensão que navegue entre arquivos. A `sqllens`, testada em 28/12/2026, não encontrou a tabela criada em outro arquivo.
 - **Outras linguagens** podem funcionar, se a extensão delas aceitar duas cópias do projeto na mesma janela.
 
 ## Quando algo não funciona
@@ -134,28 +189,17 @@ Mais detalhes:
 | `F12` não acha nada em nenhum arquivo | Confira se a janela é confiável: **Workspaces: Manage Workspace Trust**. |
 | `F12` não acha nada logo depois de abrir | A extensão da linguagem ainda está analisando o projeto. Veja o andamento na barra de status. Em projetos Java grandes, a primeira vez pode levar minutos. |
 | Só uma linguagem não navega | Instale a extensão e a ferramenta da tabela acima. Depois, abra **View: Toggle Output** e escolha a extensão na lista para ver o erro. |
-| Bibliotecas aparecem como não encontradas | Use **PR Reviewer: Install Dependencies...**. |
+| Bibliotecas aparecem como não encontradas | Use **PR Navigator: Install Dependencies...**. |
 | A lista de PRs está vazia ou dá erro | Confira se a pasta aberta é um clone de um repositório do github.com e se a sua conta tem acesso a ele. Em organizações com SSO, autorize o VS Code na conta do GitHub. |
 | O computador fica lento | A revisão abre duas cópias do projeto e usa cerca do dobro da memória. Feche outras janelas grandes. |
 
-Os erros do PR Reviewer ficam em **View: Toggle Output**, na opção **PR Reviewer**.
+Os erros do PR Navigator ficam em **View: Toggle Output**, na opção **PR Navigator**.
 
 ## Publicar no Marketplace
 
-### 1. Escolha um nome livre
+### 1. Confira se o nome continua livre
 
-Faça isso antes de tudo. O Marketplace exige que o nome da extensão e o nome de exibição sejam únicos, e **`pr-reviewer` já é usado por outra extensão**. Um nome publicado e removido não pode ser usado de novo, nem por você.
-
-Procure em [marketplace.visualstudio.com](https://marketplace.visualstudio.com/vscode) se o nome está livre e troque aqui, por exemplo:
-
-```sh
-npm pkg set name="pr-side-by-side" displayName="PR Side by Side"
-npm install --package-lock-only
-```
-
-Os testes acompanham a mudança. No README, troque à mão o nome no título, no comando de instalação e na pasta `andreassisrg.pr-reviewer` em "What is stored". Os textos dentro do VS Code, como "PR Reviewer: Submit Review...", vêm de `category` e `title` no `package.json` e podem ficar como estão.
-
-O VS Code trata a extensão com o nome novo como outra. Desinstale a antiga e finalize antes as revisões abertas nela.
+O Marketplace exige que o nome da extensão e o nome de exibição sejam únicos. Em 28/12/2026, nenhuma extensão usava `pr-navigator` ou "PR Navigator". Procure de novo em [marketplace.visualstudio.com](https://marketplace.visualstudio.com/vscode) antes de publicar. Um nome publicado e removido não pode ser usado outra vez, nem por você.
 
 ### 2. Crie o publisher
 
@@ -188,7 +232,7 @@ Depois gere o pacote e envie pelo site: na página do publisher, abra o menu **�
 
 Se publicar com frequência, o GitHub pode fazer isso por você, sem guardar senha nem token:
 
-1. Na página do publisher, abra **Trusted Publishing** e clique em **Create**. Informe o dono `andreassisrg`, o repositório `pr-reviewer` e o arquivo `publish.yml`.
+1. Na página do publisher, abra **Trusted Publishing** e clique em **Create**. Informe o dono `andreassisrg`, o repositório `pr-navigator` e o arquivo `publish.yml`.
 2. Crie `.github/workflows/publish.yml`:
 
    ```yaml
@@ -233,6 +277,6 @@ npm test
 npm run test:integration
 ```
 
-O último comando abre várias janelas do VS Code sozinho e leva cerca de um minuto. O GitHub repete os três no macOS, no Windows e no Linux a cada push na `main`.
+O último comando abre várias janelas do VS Code sozinho e leva pouco mais de um minuto. Para rodar só uma parte, diga qual: `npm run test:integration -- conflicts`. O GitHub repete os três no macOS, no Windows e no Linux a cada push na `main`.
 
 A verificação **Languages** testa a navegação com a extensão real de cada linguagem. Ela roda no GitHub quando muda algo que pode afetá-la. Antes de publicar, rode também à mão, porque as extensões das linguagens mudam sem avisar: aba **Actions**, **Languages**, **Run workflow**.

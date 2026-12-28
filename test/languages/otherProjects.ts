@@ -167,16 +167,6 @@ export const otherProjects = {
     main: 'main.css', shared: 'shared.css', helper: '--helper',
     path: (_, name) => `${name}.css`, created: (_, name) => `--${name}-color`, type: (_, name) => `--${name}-color`,
   }),
-  sql: sample({
-    extensions: ['nickeolofsson.sqllens-vscode'],
-    files: (_, name) => ({
-      'main.sql': `SELECT greeting FROM ${name}_greetings;\nSELECT number FROM helper;\n`,
-      [`${name}.sql`]: `-- ${text(name)}\nCREATE TABLE ${name}_greetings (greeting VARCHAR(100));\n`,
-      'shared.sql': 'CREATE TABLE helper (number INTEGER);\n',
-    }),
-    main: 'main.sql', shared: 'shared.sql', helper: 'helper',
-    path: (_, name) => `${name}.sql`, created: (_, name) => `${name}_greetings`, type: (_, name) => `CREATE TABLE ${name}_greetings`,
-  }),
   csharp: sample({
     extensions: ['ms-dotnettools.csharp'], needs: ['dotnet'],
     files: (Name) => ({
