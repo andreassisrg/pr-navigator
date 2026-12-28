@@ -1,4 +1,8 @@
 import { combineChecks, type Check, type CheckRunResponse, type StatusResponse } from './checks';
+import {
+  markViewedMutation, mergeQuery, toMergeInfo, unmarkViewedMutation, viewedQuery,
+  type MergeInfo, type MergeResponse, type ViewedFiles, type ViewedResponse,
+} from './merge';
 import type { RepositoryId } from './remote';
 import {
   addThreadMutation, commentsQuery, replyMutation, resolveMutation, reviewQuery, startReviewMutation, threadPosition, toReviewState,
@@ -290,6 +294,28 @@ export class GitHubClient {
     };
   }
 
+  async getMergeInfo({ owner, repo, number }: PullRequestId): Promise<MergeInfo> {
+    return toMergeInfo(await this.graphql<MergeResponse>(mergeQuery, { owner, repo, number }));
+  }
+
+  async getViewedFiles({ owner, repo, number }: PullRequestId): Promise<ViewedFiles> {
+    const paths = new Set<string>();
+    for (let after: string | null = null; ; ) {
+      const page: ViewedResponse = await this.graphql<ViewedResponse>(viewedQuery, { owner, repo, number, after });
+      const { id, headRefOid, files }: ViewedResponse['repository']['pullRequest'] = page.repository.pullRequest;
+      for (const { path, viewerViewedState } of files?.nodes ?? []) if (viewerViewedState === 'VIEWED') paths.add(path);
+      if (!files?.pageInfo.hasNextPage) return { pullRequestId: id, headSha: headRefOid, paths };
+      after = files.pageInfo.endCursor;
+    }
+  }
+
+  /** Marks a file of the latest version. Returns the commit it was marked on. */
+  async setViewed(pullRequestId: string, path: string, viewed: boolean): Promise<string | undefined> {
+    const { result } = await this.graphql<{ result: { pullRequest: { headRefOid: string } | null } | null }>(
+      viewed ? markViewedMutation : unmarkViewedMutation, { input: { pullRequestId, path } });
+    return result?.pullRequest?.headRefOid;
+  }
+
   /** What GitHub Actions, other apps and older integrations reported for a commit. */
   async getChecks({ owner, repo }: RepositoryId, sha: string): Promise<Check[]> {
     const commit = `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/commits/${encodeURIComponent(sha)}`;
@@ -326,7 +352,7 @@ export class GitHubClient {
           Accept: accept,
           Authorization: `Bearer ${token}`,
           ...(payload && { 'Content-Type': 'application/json' }),
-          'User-Agent': 'vscode-pr-reviewer',
+          'User-Agent': 'vscode-pr-navigator',
           'X-GitHub-Api-Version': '2022-11-28',
         },
       });

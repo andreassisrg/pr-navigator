@@ -9,6 +9,7 @@ import { redact } from './redact';
 import { openPullRequest, type RepositoryChoice } from './review/openPullRequest';
 import { startReviewWindow, type ReviewWindow } from './review/reviewWindow';
 import { SessionStore } from './review/session';
+import { Windows } from './review/windows';
 import { mayShowFiles } from './review/trust';
 
 /** What automated tests can reach, because VS Code offers them no way to see or click it. */
@@ -17,10 +18,12 @@ type TestApi = { pullRequests: PullRequestList; storedReviews: StoredReviews } |
 let closing: (() => Promise<void>) | undefined;
 
 export async function activate(context: vscode.ExtensionContext): Promise<TestApi | undefined> {
-  const log = vscode.window.createOutputChannel('PR Reviewer', { log: true });
+  const log = vscode.window.createOutputChannel('PR Navigator', { log: true });
   const environment = createEnvironment(context);
   const client = new GitHubClient(() => environment.getToken(), environment.apiUrl);
   const store = new SessionStore(vscode.Uri.joinPath(context.globalStorageUri, 'sessions').fsPath);
+
+  const windows = new Windows(environment, store, context.globalState);
 
   const report = (error: unknown, retry?: () => void) => {
     const message = redact(error instanceof Error ? error.message : String(error));
@@ -30,9 +33,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
 
   context.subscriptions.push(
     log,
-    vscode.commands.registerCommand('prReviewer.openPullRequest', async (number?: unknown, repository?: RepositoryChoice) => {
+    vscode.commands.registerCommand('prNavigator.openPullRequest', async (number?: unknown, repository?: RepositoryChoice) => {
       try {
-        return await openPullRequest(environment, client, store, typeof number === 'number' ? number : undefined, repository);
+        return await openPullRequest(environment, client, store, windows, typeof number === 'number' ? number : undefined, repository);
       } catch (error) {
         report(error);
         return undefined;
@@ -44,22 +47,23 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
   const found = workspaceFile?.scheme === 'file' ? await store.fromWorkspaceFile(workspaceFile.fsPath) : undefined;
   if (found) {
     context.subscriptions.push(vscode.workspace.onDidGrantWorkspaceTrust(() => { store.trust(found).catch(report); }));
-    if (!(await mayShowFiles(found, store, environment))) return undefined;
+    if (!(await mayShowFiles(found, store, environment, windows))) return undefined;
   }
   const entered = found && (await vscode.window.withProgress(
     { location: vscode.ProgressLocation.Window, title: `Preparing the files of pull request #${found.pullRequest.number}` }, () => store.enter(found)));
-  await vscode.commands.executeCommand('setContext', 'prReviewer.reviewWindow', entered !== undefined);
+  await vscode.commands.executeCommand('setContext', 'prNavigator.reviewWindow', entered !== undefined);
   if (entered) {
     const { session, lease, problem } = entered;
     closing = () => lease.release();
     if (problem) report(problem);
-    const review = await startReviewWindow(context, session, store, lease, environment, client, log, report);
+    const review = await startReviewWindow(context, session, store, lease, environment, client, windows, log, report);
     closing = () => review.finish.closed();
     return context.extensionMode === vscode.ExtensionMode.Test ? review : undefined;
   }
   const { list, disposable } = registerPullRequestList(environment, log);
-  const storedReviews = new StoredReviews(store, environment, client, log, report);
+  const storedReviews = new StoredReviews(store, environment, windows, client, log, report);
   context.subscriptions.push(disposable, storedReviews.register());
+  void windows.welcomeBack();
   return context.extensionMode === vscode.ExtensionMode.Test ? { pullRequests: list, storedReviews } : undefined;
 }
 

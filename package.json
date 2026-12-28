@@ -1,6 +1,6 @@
 {
-  "name": "pr-reviewer",
-  "displayName": "PR Reviewer",
+  "name": "pr-navigator",
+  "displayName": "PR Navigator",
   "description": "Review GitHub pull requests with native code navigation on both sides of the diff.",
   "version": "0.1.0",
   "publisher": "andreassisrg",
@@ -8,11 +8,11 @@
   "license": "GPL-3.0-only",
   "repository": {
     "type": "git",
-    "url": "https://github.com/andreassisrg/pr-reviewer.git"
+    "url": "https://github.com/andreassisrg/pr-navigator.git"
   },
-  "homepage": "https://github.com/andreassisrg/pr-reviewer#readme",
+  "homepage": "https://github.com/andreassisrg/pr-navigator#readme",
   "bugs": {
-    "url": "https://github.com/andreassisrg/pr-reviewer/issues"
+    "url": "https://github.com/andreassisrg/pr-navigator/issues"
   },
   "icon": "media/icon.png",
   "keywords": [
@@ -45,364 +45,505 @@
   "contributes": {
     "commands": [
       {
-        "command": "prReviewer.openPullRequest",
+        "command": "prNavigator.openPullRequest",
         "title": "Open Pull Request for Review...",
-        "category": "PR Reviewer"
+        "category": "PR Navigator"
       },
       {
-        "command": "prReviewer.refreshPullRequests",
+        "command": "prNavigator.refreshPullRequests",
         "title": "Refresh Pull Requests",
-        "category": "PR Reviewer",
+        "category": "PR Navigator",
         "icon": "$(refresh)"
       },
       {
-        "command": "prReviewer.signIn",
+        "command": "prNavigator.signIn",
         "title": "Sign In to GitHub",
-        "category": "PR Reviewer"
+        "category": "PR Navigator"
       },
       {
-        "command": "prReviewer.installDependencies",
+        "command": "prNavigator.installDependencies",
         "title": "Install Dependencies...",
-        "category": "PR Reviewer"
+        "category": "PR Navigator"
       },
       {
-        "command": "prReviewer.addComment",
+        "command": "prNavigator.addComment",
         "title": "Add Comment",
-        "category": "PR Reviewer",
+        "category": "PR Navigator",
         "enablement": "!commentIsEmpty"
       },
       {
-        "command": "prReviewer.startReview",
+        "command": "prNavigator.startReview",
         "title": "Start Review",
-        "category": "PR Reviewer",
+        "category": "PR Navigator",
         "enablement": "!commentIsEmpty"
       },
       {
-        "command": "prReviewer.addToReview",
+        "command": "prNavigator.addToReview",
         "title": "Add to Review",
-        "category": "PR Reviewer",
+        "category": "PR Navigator",
         "enablement": "!commentIsEmpty"
       },
       {
-        "command": "prReviewer.discardComment",
+        "command": "prNavigator.discardComment",
         "title": "Discard",
-        "category": "PR Reviewer"
+        "category": "PR Navigator"
       },
       {
-        "command": "prReviewer.resolveThread",
+        "command": "prNavigator.resolveThread",
         "title": "Resolve Conversation",
-        "category": "PR Reviewer",
+        "category": "PR Navigator",
         "icon": "$(check)"
       },
       {
-        "command": "prReviewer.unresolveThread",
+        "command": "prNavigator.unresolveThread",
         "title": "Unresolve Conversation",
-        "category": "PR Reviewer",
+        "category": "PR Navigator",
         "icon": "$(issue-reopened)"
       },
       {
-        "command": "prReviewer.refreshComments",
+        "command": "prNavigator.refreshComments",
         "title": "Refresh Review Comments",
-        "category": "PR Reviewer",
+        "category": "PR Navigator",
         "icon": "$(refresh)"
       },
       {
-        "command": "prReviewer.refreshOverview",
+        "command": "prNavigator.refreshOverview",
         "title": "Refresh Pull Request",
-        "category": "PR Reviewer",
+        "category": "PR Navigator",
         "icon": "$(refresh)"
       },
       {
-        "command": "prReviewer.showDescription",
-        "title": "Show Pull Request Description",
-        "category": "PR Reviewer"
-      },
-      {
-        "command": "prReviewer.nextChangedFile",
+        "command": "prNavigator.nextChangedFile",
         "title": "Next Changed File",
-        "category": "PR Reviewer",
+        "category": "PR Navigator",
         "icon": "$(arrow-right)"
       },
       {
-        "command": "prReviewer.previousChangedFile",
+        "command": "prNavigator.previousChangedFile",
         "title": "Previous Changed File",
-        "category": "PR Reviewer",
+        "category": "PR Navigator",
         "icon": "$(arrow-left)"
       },
       {
-        "command": "prReviewer.submitReview",
+        "command": "prNavigator.submitReview",
         "title": "Submit Review...",
-        "category": "PR Reviewer",
+        "category": "PR Navigator",
         "icon": "$(checklist)"
       },
       {
-        "command": "prReviewer.discardReview",
+        "command": "prNavigator.discardReview",
         "title": "Discard Pending Review...",
-        "category": "PR Reviewer"
+        "category": "PR Navigator"
       },
       {
-        "command": "prReviewer.updateReview",
+        "command": "prNavigator.updateReview",
         "title": "Update Review",
-        "category": "PR Reviewer",
+        "category": "PR Navigator",
         "icon": "$(sync)"
       },
       {
-        "command": "prReviewer.finishReview",
+        "command": "prNavigator.finishReview",
         "title": "Finish Review",
-        "category": "PR Reviewer",
+        "category": "PR Navigator",
         "icon": "$(trash)"
       },
       {
-        "command": "prReviewer.openStoredReview",
+        "command": "prNavigator.openStoredReview",
         "title": "Open Review",
-        "category": "PR Reviewer"
+        "category": "PR Navigator"
       },
       {
-        "command": "prReviewer.cleanUpReviews",
+        "command": "prNavigator.cleanUpReviews",
         "title": "Clean Up Reviews of Closed Pull Requests...",
-        "category": "PR Reviewer",
+        "category": "PR Navigator",
         "icon": "$(clear-all)"
+      },
+      {
+        "command": "prNavigator.showPullRequest",
+        "title": "Show Pull Request",
+        "category": "PR Navigator",
+        "icon": "$(git-pull-request)"
+      },
+      {
+        "command": "prNavigator.showChecks",
+        "title": "Show Checks...",
+        "category": "PR Navigator"
+      },
+      {
+        "command": "prNavigator.markViewed",
+        "title": "Mark File as Viewed",
+        "category": "PR Navigator",
+        "icon": "$(eye)"
+      },
+      {
+        "command": "prNavigator.unmarkViewed",
+        "title": "Unmark File as Viewed",
+        "category": "PR Navigator",
+        "icon": "$(eye-closed)"
+      },
+      {
+        "command": "prNavigator.backToProject",
+        "title": "Back to Project",
+        "category": "PR Navigator",
+        "icon": "$(home)"
+      },
+      {
+        "command": "prNavigator.resolveConflicts",
+        "title": "Resolve Conflicts",
+        "category": "PR Navigator",
+        "icon": "$(git-merge)"
+      },
+      {
+        "command": "prNavigator.openConflict",
+        "title": "Resolve",
+        "category": "PR Navigator"
+      },
+      {
+        "command": "prNavigator.reopenConflict",
+        "title": "Resolve Again",
+        "category": "PR Navigator",
+        "icon": "$(discard)"
+      },
+      {
+        "command": "prNavigator.markConflictResolved",
+        "title": "Mark as Resolved",
+        "category": "PR Navigator",
+        "icon": "$(check)"
+      },
+      {
+        "command": "prNavigator.pushMerge",
+        "title": "Commit and Push Merge...",
+        "category": "PR Navigator",
+        "icon": "$(cloud-upload)"
       }
     ],
     "viewsContainers": {
       "activitybar": [
         {
-          "id": "prReviewer",
-          "title": "PR Reviewer",
-          "icon": "$(git-pull-request)"
+          "id": "prNavigator",
+          "title": "PR Navigator",
+          "icon": "media/activity.svg"
         }
       ]
     },
     "views": {
-      "prReviewer": [
+      "prNavigator": [
         {
-          "id": "prReviewer.pullRequests",
+          "id": "prNavigator.pullRequests",
           "name": "Pull Requests",
           "icon": "$(git-pull-request)",
-          "when": "!prReviewer.reviewWindow"
+          "when": "!prNavigator.reviewWindow"
         },
         {
-          "id": "prReviewer.overview",
-          "name": "Pull Request",
-          "icon": "$(git-pull-request)",
-          "when": "prReviewer.reviewWindow"
+          "id": "prNavigator.conflicts",
+          "name": "Conflicts",
+          "icon": "$(git-merge)",
+          "when": "prNavigator.reviewWindow && prNavigator.conflictState",
+          "size": 1
         },
         {
-          "id": "prReviewer.changedFiles",
+          "id": "prNavigator.changedFiles",
           "name": "Changed Files",
           "icon": "$(files)",
-          "when": "prReviewer.reviewWindow"
+          "when": "prNavigator.reviewWindow",
+          "size": 3
         },
         {
-          "id": "prReviewer.storedReviews",
+          "id": "prNavigator.storedReviews",
           "name": "Reviews on This Computer",
           "icon": "$(archive)",
-          "when": "!prReviewer.reviewWindow && prReviewer.hasStoredReviews"
+          "when": "!prNavigator.reviewWindow && prNavigator.hasStoredReviews"
         }
       ]
     },
     "viewsWelcome": [
       {
-        "view": "prReviewer.pullRequests",
-        "contents": "Sign in to GitHub to see the pull requests of this repository.\n[Sign In](command:prReviewer.signIn)",
-        "when": "prReviewer.listState == signedOut"
+        "view": "prNavigator.pullRequests",
+        "contents": "Sign in to GitHub to see the pull requests of this repository.\n[Sign In](command:prNavigator.signIn)",
+        "when": "prNavigator.listState == signedOut"
       },
       {
-        "view": "prReviewer.pullRequests",
-        "contents": "Open a folder that contains a clone of a GitHub repository to see its pull requests.\n[Open Folder](command:vscode.openFolder)\n[Try Again](command:prReviewer.refreshPullRequests)",
-        "when": "prReviewer.listState == noRepository"
+        "view": "prNavigator.pullRequests",
+        "contents": "Open a folder that contains a clone of a GitHub repository to see its pull requests.\n[Open Folder](command:vscode.openFolder)\n[Try Again](command:prNavigator.refreshPullRequests)",
+        "when": "prNavigator.listState == noRepository"
+      },
+      {
+        "view": "prNavigator.conflicts",
+        "contents": "This branch has conflicts with its base branch.\n[Resolve Conflicts](command:prNavigator.resolveConflicts)",
+        "when": "prNavigator.conflictState == found"
+      },
+      {
+        "view": "prNavigator.conflicts",
+        "contents": "This branch has conflicts with its base branch. Your GitHub account cannot push to it, so its author has to resolve them.",
+        "when": "prNavigator.conflictState == readOnly"
       }
     ],
     "menus": {
       "view/title": [
         {
-          "command": "prReviewer.refreshPullRequests",
-          "when": "view == prReviewer.pullRequests",
+          "command": "prNavigator.refreshPullRequests",
+          "when": "view == prNavigator.pullRequests",
           "group": "navigation"
         },
         {
-          "command": "prReviewer.refreshComments",
-          "when": "view == workbench.panel.comments && prReviewer.reviewWindow",
+          "command": "prNavigator.refreshComments",
+          "when": "view == workbench.panel.comments && prNavigator.reviewWindow",
           "group": "navigation"
         },
         {
-          "command": "prReviewer.refreshOverview",
-          "when": "view == prReviewer.overview",
-          "group": "navigation"
-        },
-        {
-          "command": "prReviewer.previousChangedFile",
-          "when": "view == prReviewer.changedFiles",
+          "command": "prNavigator.previousChangedFile",
+          "when": "view == prNavigator.changedFiles",
           "group": "navigation@1"
         },
         {
-          "command": "prReviewer.nextChangedFile",
-          "when": "view == prReviewer.changedFiles",
+          "command": "prNavigator.nextChangedFile",
+          "when": "view == prNavigator.changedFiles",
           "group": "navigation@2"
         },
         {
-          "command": "prReviewer.submitReview",
-          "when": "(view == workbench.panel.comments || view == prReviewer.overview) && prReviewer.reviewWindow",
+          "command": "prNavigator.cleanUpReviews",
+          "when": "view == prNavigator.storedReviews",
           "group": "navigation"
         },
         {
-          "command": "prReviewer.updateReview",
-          "when": "view == prReviewer.overview",
-          "group": "navigation@2"
+          "command": "prNavigator.submitReview",
+          "when": "view == workbench.panel.comments && prNavigator.reviewWindow",
+          "group": "navigation"
         },
         {
-          "command": "prReviewer.cleanUpReviews",
-          "when": "view == prReviewer.storedReviews",
-          "group": "navigation"
+          "command": "prNavigator.backToProject",
+          "when": "view == prNavigator.changedFiles",
+          "group": "navigation@3"
+        },
+        {
+          "command": "prNavigator.showPullRequest",
+          "when": "view == prNavigator.changedFiles",
+          "group": "1_review@1"
+        },
+        {
+          "command": "prNavigator.refreshOverview",
+          "when": "view == prNavigator.changedFiles",
+          "group": "1_review@2"
+        },
+        {
+          "command": "prNavigator.updateReview",
+          "when": "view == prNavigator.changedFiles",
+          "group": "1_review@3"
+        },
+        {
+          "command": "prNavigator.submitReview",
+          "when": "view == prNavigator.changedFiles",
+          "group": "2_end@1"
+        },
+        {
+          "command": "prNavigator.finishReview",
+          "when": "view == prNavigator.changedFiles",
+          "group": "2_end@2"
         }
       ],
       "commandPalette": [
         {
-          "command": "prReviewer.installDependencies",
-          "when": "prReviewer.reviewWindow"
+          "command": "prNavigator.installDependencies",
+          "when": "prNavigator.reviewWindow"
         },
         {
-          "command": "prReviewer.refreshPullRequests",
-          "when": "!prReviewer.reviewWindow"
+          "command": "prNavigator.refreshPullRequests",
+          "when": "!prNavigator.reviewWindow"
         },
         {
-          "command": "prReviewer.signIn",
-          "when": "prReviewer.listState == signedOut"
+          "command": "prNavigator.signIn",
+          "when": "prNavigator.listState == signedOut"
         },
         {
-          "command": "prReviewer.refreshComments",
-          "when": "prReviewer.reviewWindow"
+          "command": "prNavigator.refreshComments",
+          "when": "prNavigator.reviewWindow"
         },
         {
-          "command": "prReviewer.addComment",
+          "command": "prNavigator.addComment",
           "when": "false"
         },
         {
-          "command": "prReviewer.startReview",
+          "command": "prNavigator.startReview",
           "when": "false"
         },
         {
-          "command": "prReviewer.addToReview",
+          "command": "prNavigator.addToReview",
           "when": "false"
         },
         {
-          "command": "prReviewer.discardComment",
+          "command": "prNavigator.discardComment",
           "when": "false"
         },
         {
-          "command": "prReviewer.resolveThread",
+          "command": "prNavigator.resolveThread",
           "when": "false"
         },
         {
-          "command": "prReviewer.unresolveThread",
+          "command": "prNavigator.unresolveThread",
           "when": "false"
         },
         {
-          "command": "prReviewer.refreshOverview",
-          "when": "prReviewer.reviewWindow"
+          "command": "prNavigator.refreshOverview",
+          "when": "prNavigator.reviewWindow"
         },
         {
-          "command": "prReviewer.showDescription",
-          "when": "prReviewer.reviewWindow"
+          "command": "prNavigator.nextChangedFile",
+          "when": "prNavigator.reviewWindow"
         },
         {
-          "command": "prReviewer.nextChangedFile",
-          "when": "prReviewer.reviewWindow"
+          "command": "prNavigator.previousChangedFile",
+          "when": "prNavigator.reviewWindow"
         },
         {
-          "command": "prReviewer.previousChangedFile",
-          "when": "prReviewer.reviewWindow"
+          "command": "prNavigator.submitReview",
+          "when": "prNavigator.reviewWindow"
         },
         {
-          "command": "prReviewer.submitReview",
-          "when": "prReviewer.reviewWindow"
+          "command": "prNavigator.discardReview",
+          "when": "prNavigator.reviewWindow && prNavigator.pendingReview"
         },
         {
-          "command": "prReviewer.discardReview",
-          "when": "prReviewer.reviewWindow && prReviewer.pendingReview"
+          "command": "prNavigator.updateReview",
+          "when": "prNavigator.reviewWindow"
         },
         {
-          "command": "prReviewer.updateReview",
-          "when": "prReviewer.reviewWindow"
-        },
-        {
-          "command": "prReviewer.openStoredReview",
+          "command": "prNavigator.openStoredReview",
           "when": "false"
         },
         {
-          "command": "prReviewer.cleanUpReviews",
-          "when": "!prReviewer.reviewWindow"
+          "command": "prNavigator.cleanUpReviews",
+          "when": "!prNavigator.reviewWindow"
+        },
+        {
+          "command": "prNavigator.showPullRequest",
+          "when": "prNavigator.reviewWindow"
+        },
+        {
+          "command": "prNavigator.showChecks",
+          "when": "prNavigator.reviewWindow"
+        },
+        {
+          "command": "prNavigator.backToProject",
+          "when": "prNavigator.reviewWindow"
+        },
+        {
+          "command": "prNavigator.markViewed",
+          "when": "prNavigator.reviewWindow && prNavigator.currentFile == notViewed"
+        },
+        {
+          "command": "prNavigator.unmarkViewed",
+          "when": "prNavigator.reviewWindow && prNavigator.currentFile == viewed"
+        },
+        {
+          "command": "prNavigator.resolveConflicts",
+          "when": "prNavigator.reviewWindow && prNavigator.conflictState == found"
+        },
+        {
+          "command": "prNavigator.openConflict",
+          "when": "false"
+        },
+        {
+          "command": "prNavigator.reopenConflict",
+          "when": "false"
+        },
+        {
+          "command": "prNavigator.markConflictResolved",
+          "when": "prNavigator.reviewWindow && isMergeEditor"
+        },
+        {
+          "command": "prNavigator.pushMerge",
+          "when": "prNavigator.reviewWindow && prNavigator.conflictState == resolving"
         }
       ],
       "comments/commentThread/context": [
         {
-          "command": "prReviewer.startReview",
-          "when": "commentController == prReviewer.comments && !prReviewer.pendingReview",
+          "command": "prNavigator.startReview",
+          "when": "commentController == prNavigator.comments && !prNavigator.pendingReview",
           "group": "inline@1"
         },
         {
-          "command": "prReviewer.addComment",
-          "when": "commentController == prReviewer.comments && !prReviewer.pendingReview",
+          "command": "prNavigator.addComment",
+          "when": "commentController == prNavigator.comments && !prNavigator.pendingReview",
           "group": "inline@2"
         },
         {
-          "command": "prReviewer.addToReview",
-          "when": "commentController == prReviewer.comments && prReviewer.pendingReview",
+          "command": "prNavigator.addToReview",
+          "when": "commentController == prNavigator.comments && prNavigator.pendingReview",
           "group": "inline@1"
         }
       ],
       "comments/commentThread/title": [
         {
-          "command": "prReviewer.resolveThread",
-          "when": "commentController == prReviewer.comments && commentThread == canResolve",
+          "command": "prNavigator.resolveThread",
+          "when": "commentController == prNavigator.comments && commentThread == canResolve",
           "group": "navigation"
         },
         {
-          "command": "prReviewer.unresolveThread",
-          "when": "commentController == prReviewer.comments && commentThread == canUnresolve",
+          "command": "prNavigator.unresolveThread",
+          "when": "commentController == prNavigator.comments && commentThread == canUnresolve",
           "group": "navigation"
         }
       ],
       "comments/comment/context": [
         {
-          "command": "prReviewer.startReview",
-          "when": "commentController == prReviewer.comments && comment == unsent && !prReviewer.pendingReview",
+          "command": "prNavigator.startReview",
+          "when": "commentController == prNavigator.comments && comment == unsent && !prNavigator.pendingReview",
           "group": "inline@1"
         },
         {
-          "command": "prReviewer.addComment",
-          "when": "commentController == prReviewer.comments && comment == unsent && !prReviewer.pendingReview",
+          "command": "prNavigator.addComment",
+          "when": "commentController == prNavigator.comments && comment == unsent && !prNavigator.pendingReview",
           "group": "inline@2"
         },
         {
-          "command": "prReviewer.addToReview",
-          "when": "commentController == prReviewer.comments && comment == unsent && prReviewer.pendingReview",
+          "command": "prNavigator.addToReview",
+          "when": "commentController == prNavigator.comments && comment == unsent && prNavigator.pendingReview",
           "group": "inline@1"
         },
         {
-          "command": "prReviewer.discardComment",
-          "when": "commentController == prReviewer.comments && comment == unsent",
+          "command": "prNavigator.discardComment",
+          "when": "commentController == prNavigator.comments && comment == unsent",
           "group": "inline@3"
         }
       ],
       "editor/title": [
         {
-          "command": "prReviewer.submitReview",
-          "when": "isInDiffEditor && prReviewer.reviewWindow",
+          "command": "prNavigator.submitReview",
+          "when": "isInDiffEditor && prNavigator.reviewWindow",
           "group": "navigation"
+        },
+        {
+          "command": "prNavigator.markViewed",
+          "when": "prNavigator.reviewWindow && prNavigator.currentFile == notViewed",
+          "group": "navigation@1"
+        },
+        {
+          "command": "prNavigator.unmarkViewed",
+          "when": "prNavigator.reviewWindow && prNavigator.currentFile == viewed",
+          "group": "navigation@1"
+        },
+        {
+          "command": "prNavigator.markConflictResolved",
+          "when": "prNavigator.reviewWindow && prNavigator.conflictState == resolving && (isMergeEditor || resourcePath =~ /[\\\\/]merge[\\\\/]files[\\\\/]/)",
+          "group": "navigation@1"
         }
       ],
       "view/item/context": [
         {
-          "command": "prReviewer.finishReview",
-          "when": "view == prReviewer.storedReviews && viewItem == storedReview",
+          "command": "prNavigator.finishReview",
+          "when": "view == prNavigator.storedReviews && viewItem == storedReview",
+          "group": "inline"
+        },
+        {
+          "command": "prNavigator.reopenConflict",
+          "when": "view == prNavigator.conflicts && viewItem == resolved",
           "group": "inline"
         }
       ]
     },
     "colors": [
       {
-        "id": "prReviewer.addedForeground",
+        "id": "prNavigator.addedForeground",
         "description": "Files that the pull request adds.",
         "defaults": {
           "dark": "#73C991",
@@ -412,7 +553,7 @@
         }
       },
       {
-        "id": "prReviewer.deletedForeground",
+        "id": "prNavigator.deletedForeground",
         "description": "Files that the pull request deletes.",
         "defaults": {
           "dark": "#F47067",
@@ -422,7 +563,7 @@
         }
       },
       {
-        "id": "prReviewer.modifiedForeground",
+        "id": "prNavigator.modifiedForeground",
         "description": "Files that the pull request modifies.",
         "defaults": {
           "dark": "#E2C08D",
@@ -432,13 +573,23 @@
         }
       },
       {
-        "id": "prReviewer.renamedForeground",
+        "id": "prNavigator.renamedForeground",
         "description": "Files that the pull request renames.",
         "defaults": {
           "dark": "#4DAAFC",
           "light": "#005FB8",
           "highContrast": "#6FC3FF",
           "highContrastLight": "#005FB8"
+        }
+      },
+      {
+        "id": "prNavigator.viewedForeground",
+        "description": "Files marked as viewed.",
+        "defaults": {
+          "dark": "#7F848E",
+          "light": "#767676",
+          "highContrast": "#A6A6A6",
+          "highContrastLight": "#595959"
         }
       }
     ]

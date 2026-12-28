@@ -28,7 +28,7 @@ describe('a pull request that moves on during the review', () => {
     review = await extension.activate();
     settings = (vscode.workspace.workspaceFolders ?? []).map(({ uri: folder }) =>
       vscode.workspace.getConfiguration('files', folder).inspect('readonlyInclude')?.workspaceFolderValue);
-    await run('prReviewer.refreshComments');
+    await run('prNavigator.refreshComments');
   });
   after(() => {
     vscode.window.showInformationMessage = original.info;
@@ -37,7 +37,7 @@ describe('a pull request that moves on during the review', () => {
   });
 
   const server = async (mode: string) => {
-    const { apiUrl } = JSON.parse(process.env['PR_REVIEWER_TEST'] ?? '') as { apiUrl: string };
+    const { apiUrl } = JSON.parse(process.env['PR_NAVIGATOR_TEST'] ?? '') as { apiUrl: string };
     return (await (await fetch(`${apiUrl}/test/${mode}`)).json()) as { threads: { path: string; line: number; commit: string; comments: { body: string }[] }[] };
   };
   const news = () => messages.filter((message) => /has new commits/.test(message)).length;
@@ -53,7 +53,7 @@ describe('a pull request that moves on during the review', () => {
   };
   const write = async (path: string, line: number, body: string, command = 'addComment') => {
     const thread = typed.createCommentThread(uri('head', path), new vscode.Range(line - 1, 0, line - 1, 0), []);
-    await run(`prReviewer.${command}`, { thread, text: body });
+    await run(`prNavigator.${command}`, { thread, text: body });
   };
   const place = ({ thread: { uri: target, range } }: { thread: vscode.CommentThread }) => [name(target), range && range.start.line + 1];
   /** Where the code called on a line of `main.ts` is defined, according to the language server. */
@@ -78,7 +78,7 @@ describe('a pull request that moves on during the review', () => {
     const before = head('head');
     const [thread] = [...review.comments.threads.values()];
     assert.ok(thread);
-    await run('prReviewer.startReview', { thread, text: 'Draft before the push' });
+    await run('prNavigator.startReview', { thread, text: 'Draft before the push' });
     assert.equal(review.conversation.pending?.draftCount, 1);
     for (const [path, line, body] of [['src/modern.ts', far + 1, 'Moves'], ['src/main.ts', 2, 'Changes'], ['src/after.ts', 1, 'Disappears']] as const) {
       await server('refuse');
@@ -88,9 +88,9 @@ describe('a pull request that moves on during the review', () => {
     assert.equal(news(), 0);
 
     await server('push');
-    await run('prReviewer.refreshComments');
+    await run('prNavigator.refreshComments');
     await until('the announcement', () => news() === 1 || undefined, 5000);
-    await run('prReviewer.refreshComments');
+    await run('prNavigator.refreshComments');
     await review.updates.check();
     assert.equal(news(), 1);
     assert.equal(head('head'), before);
@@ -106,14 +106,14 @@ describe('a pull request that moves on during the review', () => {
 
   it('updates files, comparisons and navigation when asked', async () => {
     await run('workbench.action.closeAllEditors');
-    const empty = vscode.Uri.parse('pr-reviewer-empty:/base/src/modern.ts');
+    const empty = vscode.Uri.parse('pr-navigator-empty:/base/src/modern.ts');
     await compare(empty, uri('head', 'src/modern.ts'));
     await compare(uri('base', 'src/before.ts'), uri('head', 'src/after.ts'));
     await compare(uri('base', 'src/shared.ts'), uri('head', 'src/shared.ts'));
     await compare(uri('base', 'src/main.ts'), uri('head', 'src/main.ts'));
     let events = 0;
     const listener = review.updates.onDidUpdate(() => events++);
-    assert.equal(await run('prReviewer.updateReview'), true);
+    assert.equal(await run('prNavigator.updateReview'), true);
     listener.dispose();
     assert.equal(events, 1);
 
@@ -142,8 +142,8 @@ describe('a pull request that moves on during the review', () => {
   });
 
   it('accepts the blocked draft after the update', async () => {
-    await run('prReviewer.addToReview', unsent('Blocked'));
-    await run('prReviewer.addToReview', unsent('Moves'));
+    await run('prNavigator.addToReview', unsent('Blocked'));
+    await run('prNavigator.addToReview', unsent('Moves'));
     const { threads } = await server('');
     const sent = (body: string) => threads.filter(({ comments }) => comments[0]?.body === body).map(({ path, line, commit }) => [path, line, commit]);
     assert.deepEqual(sent('Blocked'), [['src/main.ts', 4, head('head')]]);
@@ -152,16 +152,16 @@ describe('a pull request that moves on during the review', () => {
   });
 
   it('says so when there is nothing to update', async () => {
-    assert.equal(await run('prReviewer.updateReview'), false);
+    assert.equal(await run('prNavigator.updateReview'), false);
     assert.match(messages.at(-1) ?? '', /already shows the latest/);
   });
 
   it('follows a force-push, on both sides', async () => {
     await server('forcePush');
-    await run('prReviewer.refreshComments');
+    await run('prNavigator.refreshComments');
     await until('the announcement', () => news() === 2 || undefined, 5000);
     const base = head('base');
-    assert.equal(await run('prReviewer.updateReview'), true);
+    assert.equal(await run('prNavigator.updateReview'), true);
     assert.notEqual(head('base'), base);
     await definitionIs('base', 'legacy()', 'src/legacy.ts', far + shifted.forcePush);
     await definitionIs('head', 'modern()', 'src/modern.ts', far + shifted.forcePush);
@@ -171,7 +171,7 @@ describe('a pull request that moves on during the review', () => {
     const asked: string[] = [];
     let accept = false;
     review.finish.confirm = (_number, detail) => { asked.push(detail); return Promise.resolve(accept); };
-    assert.equal(await run('prReviewer.finishReview'), false);
+    assert.equal(await run('prNavigator.finishReview'), false);
     assert.match(asked[0] ?? '', /2 comments were not sent/);
 
     // Text in a box that was never submitted, which VS Code does not announce.
@@ -181,16 +181,16 @@ describe('a pull request that moves on during the review', () => {
     await until('the comment box', () => (vscode.workspace.textDocuments.some((document) => document.uri.scheme === 'comment' && document.getText() === '') ? true : undefined));
     await pause(300);
     await vscode.commands.executeCommand('type', { text: 'typed only' });
-    assert.equal(await run('prReviewer.finishReview'), false);
+    assert.equal(await run('prNavigator.finishReview'), false);
     assert.match(asked[1] ?? '', /3 comments were not sent/);
     // Hiding its tab closes the box, but VS Code keeps the text.
     await vscode.commands.executeCommand('vscode.diff', uri('base', 'src/shared.ts'), uri('head', 'src/shared.ts'), 'shared.ts', { preview: false });
     await pause(1000);
-    assert.equal(await run('prReviewer.finishReview'), false);
+    assert.equal(await run('prNavigator.finishReview'), false);
     assert.match(asked[2] ?? '', /3 comments were not sent/);
     assert.match(asked[0] ?? '', /3 pending comments stay there/);
     accept = true;
-    assert.equal(await run('prReviewer.finishReview'), true);
+    assert.equal(await run('prNavigator.finishReview'), true);
     await pause(300);
     // Only once the window is closed, which the runner checks.
     assert.ok(readFileSync(uri('head', 'src/main.ts').fsPath));

@@ -1,11 +1,15 @@
 <!-- Source of icon.png. The README says how to convert it. -->
 <svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
   <rect x="8" y="8" width="240" height="240" rx="48" fill="#24292f"/>
-  <rect x="36" y="48" width="84" height="160" rx="14" fill="#e5534b"/>
-  <rect x="136" y="48" width="84" height="160" rx="14" fill="#2ea043"/>
-  <g fill="#ffffff">
-    <rect x="54" y="118" width="48" height="20" rx="6"/>
-    <rect x="154" y="118" width="48" height="20" rx="6"/>
-    <rect x="168" y="104" width="20" height="48" rx="6"/>
+  <g fill="none" stroke="#f05133" stroke-width="13" stroke-linecap="round">
+    <path d="M100 58V166"/>
+    <path d="M100 132C100 104 160 122 160 92"/>
   </g>
+  <g fill="#f05133">
+    <circle cx="100" cy="54" r="19"/>
+    <circle cx="160" cy="84" r="19"/>
+    <circle cx="100" cy="134" r="19"/>
+  </g>
+  <path d="M30 152C52 172 204 172 226 152C222 192 188 206 128 206C68 206 34 192 30 152Z" fill="#ffffff"/>
+  <path d="M44 226Q58 216 72 226T100 226T128 226T156 226T184 226T212 226" fill="none" stroke="#4daafc" stroke-width="8" stroke-linecap="round"/>
 </svg>

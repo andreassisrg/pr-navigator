@@ -28,7 +28,7 @@ export class DependencySetup {
   register(): vscode.Disposable {
     void this.offer();
     return vscode.Disposable.from(
-      vscode.commands.registerCommand('prReviewer.installDependencies', () => this.install()),
+      vscode.commands.registerCommand('prNavigator.installDependencies', () => this.install()),
       vscode.workspace.onDidGrantWorkspaceTrust(() => {
         this.latest = this.latest.then(() => this.refresh());
         void this.offer();

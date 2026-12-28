@@ -7,9 +7,9 @@ import { isExtendedByReview } from './folderSettings';
 import type { ReviewSession } from './session';
 import { pairOf, SideMap, type FilePair, type Location, type Side } from './sideMap';
 
-const emptyScheme = 'pr-reviewer-empty';
+const emptyScheme = 'pr-navigator-empty';
 /** Shows a file as committed, when the one on disk was extended by the review or may be another one. */
-const committedScheme = 'pr-reviewer-committed';
+const committedScheme = 'pr-navigator-committed';
 /** VS Code previews these as media, which cannot show the empty side of a comparison. */
 const media = /\.(?:jpe?g|jpe|png|bmp|gif|ico|webp|avif|mp3|wav|ogg|oga|mp4|webm)$/i;
 

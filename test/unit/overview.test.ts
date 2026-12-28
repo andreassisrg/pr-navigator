@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { combineChecks, overallState, type Check } from '../../src/github/checks';
 import { GitHubClient, GitHubError, type PullRequestDetails } from '../../src/github/client';
-import { descriptionPage, httpsUrl, sanitizeHtml } from '../../src/overview/description';
+import type { MergeInfo } from '../../src/github/merge';
+import { httpsUrl, pullRequestPage, sanitizeHtml, type PullRequestPage } from '../../src/overview/page';
 import { buildFileTree, filesInOrder } from '../../src/overview/fileTree';
 import { OverviewLoader } from '../../src/overview/loader';
 import { parseBinaryPaths, type ChangedFile } from '../../src/review/changedFiles';
@@ -136,10 +137,22 @@ describe('text from GitHub', () => {
   });
 
   it('builds a page that can run nothing', () => {
-    const page = descriptionPage('#7 </title><script>x</script>', '', 'n0nce');
-    expect(page).toContain("default-src 'none'");
-    expect(page).not.toContain('<script');
-    expect(page).toContain('No description provided.');
+    const evil = '</title><script>x</script>"&amp;';
+    const page: PullRequestPage = {
+      title: `#7 ${evil}`, url: 'https://github.com/octo/demo/pull/7', state: 'open', author: evil, base: 'main', head: evil, merge: 'Nothing blocks merging it',
+      checks: [
+        { id: '1', name: evil, state: 'failure', detail: evil, url: 'command:evil' },
+        { id: '2', name: 'build', state: 'success', detail: 'Success', url: 'https://ci.example.com/?a=1&b="2"' },
+      ],
+      checksState: 'failure', descriptionHtml: '',
+    };
+    const html = pullRequestPage(page, 'n0nce');
+    expect(html).toContain("default-src 'none'");
+    expect(html).not.toContain('<script');
+    expect(html).not.toContain('command:');
+    expect(html).toContain('href="https://ci.example.com/?a=1&amp;b=%222%22"');
+    expect(html).toContain('No description provided.');
+    expect(html).toContain('Checks: 1 failed, 1 passed');
   });
 
   it('stays fast with hostile input', () => {
@@ -178,12 +191,16 @@ describe('OverviewLoader', () => {
   const check = (state: Check['state']): Check => ({ id: '1', name: 'build', detail: '', url: undefined, state });
   let checks: () => Promise<Check[]>;
   let loader: OverviewLoader;
-  const source = { details: vi.fn(() => Promise.resolve(details)), checks: vi.fn(() => checks()) };
+  let merge: MergeInfo['status'];
+  const source = {
+    details: vi.fn(() => Promise.resolve(details)), checks: vi.fn(() => checks()), merge: vi.fn(() => Promise.resolve({ status: merge } as MergeInfo)),
+  };
 
   beforeEach(() => {
     vi.useFakeTimers();
     vi.clearAllMocks();
     checks = () => Promise.resolve([check('pending')]);
+    merge = 'ready';
     loader = new OverviewLoader(source, () => undefined, 30_000);
   });
   afterEach(() => { loader.dispose(); vi.useRealTimers(); });
@@ -200,6 +217,17 @@ describe('OverviewLoader', () => {
     await vi.advanceTimersByTimeAsync(300_000);
     expect(source.checks).toHaveBeenCalledTimes(2);
     expect(source.details).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks again while GitHub is still checking the merge', async () => {
+    checks = () => Promise.resolve([]);
+    merge = 'checking';
+    loader.setVisible(true);
+    await vi.advanceTimersByTimeAsync(0);
+    merge = 'conflicts';
+    await vi.advanceTimersByTimeAsync(300_000);
+    expect(loader.merge?.status).toBe('conflicts');
+    expect(source.merge).toHaveBeenCalledTimes(2);
   });
 
   it('pauses while hidden and catches up when shown again', async () => {

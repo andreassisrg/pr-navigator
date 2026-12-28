@@ -4,11 +4,12 @@ import { findOpenRepositories } from '../git/openRepositories';
 import type { LocalRepository } from '../git/repositories';
 import type { GitHubClient } from '../github/client';
 import type { ReviewSession, SessionStore } from './session';
+import type { Windows } from './windows';
 
 export type RepositoryChoice = Partial<LocalRepository>;
 
 export async function openPullRequest(
-  environment: Environment, client: GitHubClient, store: SessionStore, requestedNumber?: number,
+  environment: Environment, client: GitHubClient, store: SessionStore, windows: Windows, requestedNumber?: number,
   requestedRepository?: RepositoryChoice,
 ): Promise<ReviewSession | undefined> {
   const repository = await chooseRepository(requestedRepository);
@@ -31,7 +32,7 @@ export async function openPullRequest(
       }
     },
   );
-  if (session) await environment.openWindow(session.workspaceFile);
+  if (session) await windows.enter(session);
   return session;
 }
 

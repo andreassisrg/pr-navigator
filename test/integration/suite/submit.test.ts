@@ -24,7 +24,7 @@ describe('submitting a review, in a window that is not trusted', () => {
     const extension = vscode.extensions.getExtension<{ conversation: Conversation; comments: ReviewComments; submit: SubmitReview }>(extensionId);
     assert.ok(extension);
     ({ conversation, comments, submit } = await extension.activate());
-    await vscode.commands.executeCommand('prReviewer.refreshComments');
+    await vscode.commands.executeCommand('prNavigator.refreshComments');
     // VS Code refuses to open modal dialogs in tests.
     Object.assign(vscode.window, {
       showWarningMessage: (message: string, options: vscode.MessageOptions, action: string) => {
@@ -44,7 +44,7 @@ describe('submitting a review, in a window that is not trusted', () => {
   });
 
   const github = async (mode = '') => {
-    const { apiUrl } = JSON.parse(process.env['PR_REVIEWER_TEST'] ?? '') as { apiUrl: string };
+    const { apiUrl } = JSON.parse(process.env['PR_NAVIGATOR_TEST'] ?? '') as { apiUrl: string };
     return (await (await fetch(`${apiUrl}/test/${mode}`)).json()) as { submitted: Submitted[]; pending?: object };
   };
   const read = () => inWebview<Form>(`
@@ -60,7 +60,7 @@ describe('submitting a review, in a window that is not trusted', () => {
     return form && matches(form) ? form : undefined;
   });
   const open = async () => {
-    await vscode.commands.executeCommand('prReviewer.submitReview');
+    await vscode.commands.executeCommand('prNavigator.submitReview');
     return formWhere('the form', ({ busy }) => !busy); // Until its first data arrives, nothing can be submitted.
   };
   /** Uses the form the way a person does. Without a summary the text already there stays. */
@@ -75,7 +75,7 @@ describe('submitting a review, in a window that is not trusted', () => {
   const draft = (text: string) => {
     const thread = [...comments.threads.values()][0];
     assert.ok(thread);
-    return vscode.commands.executeCommand('prReviewer.startReview', { thread, text });
+    return vscode.commands.executeCommand('prNavigator.startReview', { thread, text });
   };
 
   it('approves directly, on the commit on screen, and confirms it', async () => {
@@ -166,27 +166,27 @@ describe('submitting a review, in a window that is not trusted', () => {
     await send('COMMENT', 'Summary');
     await until('the question', () => asked[0]);
     assert.match(asked[0]?.detail ?? '', /One comment in this window did not reach GitHub/);
-    await vscode.commands.executeCommand('prReviewer.discardComment', unsent);
+    await vscode.commands.executeCommand('prNavigator.discardComment', unsent);
     await formWhere('the form to be ready', ({ busy }) => !busy);
   });
 
   it('only offers a comment on your own pull request', async () => {
     await github('own');
-    await vscode.commands.executeCommand('prReviewer.refreshComments');
+    await vscode.commands.executeCommand('prNavigator.refreshComments');
     const form = await formWhere('the explanation', ({ notes }) => /your own pull request/.test(notes.join()));
     assert.deepEqual([form.events, form.checked, form.summary], [['COMMENT'], 'COMMENT', 'Summary']);
     await github('notOwn');
-    await vscode.commands.executeCommand('prReviewer.refreshComments');
+    await vscode.commands.executeCommand('prNavigator.refreshComments');
   });
 
   it('deletes the pending review only after confirming how many drafts go with it', async () => {
     await draft('Doomed');
     agree = false;
-    await vscode.commands.executeCommand('prReviewer.discardReview');
+    await vscode.commands.executeCommand('prNavigator.discardReview');
     assert.match(asked[0]?.message ?? '', /with 1 draft comment\?/);
     assert.ok((await github()).pending);
     agree = true;
-    await vscode.commands.executeCommand('prReviewer.discardReview');
+    await vscode.commands.executeCommand('prNavigator.discardReview');
     assert.equal((await github()).pending, undefined);
     assert.equal(submit.statusText, '$(checklist) Submit Review');
     assert.deepEqual(told, ['Pending review deleted, with 1 draft comment.']);

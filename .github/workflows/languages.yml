@@ -19,8 +19,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        language: [typescript, javascript, vue, svelte, python, go, maven, maven-modules, gradle, c, cpp, c-clangd, cpp-clangd, csharp, php, ruby, rust,
-          kotlin, swift, dart, scala, lua, elixir, haskell, r, julia, perl, terraform, bash, zig, powershell, restricted]
+        language: [typescript, javascript, vue, svelte, python, go, maven, maven-modules, gradle, c, cpp, c-clangd, cpp-clangd, objective-c, csharp, php, ruby, rust,
+          kotlin, swift, dart, scala, lua, elixir, haskell, r, julia, perl, terraform, bash, zig, powershell, ada, sql, html, css, restricted]
     name: ${{ matrix.language }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
@@ -30,7 +30,7 @@ jobs:
         with: { node-version: 24, cache: npm }
       - if: matrix.language == 'go' || matrix.language == 'restricted'
         run: go install golang.org/x/tools/gopls@latest
-      - if: endsWith(matrix.language, '-clangd')
+      - if: endsWith(matrix.language, '-clangd') || matrix.language == 'objective-c'
         run: sudo apt-get update -q && sudo apt-get install -yq clangd
       - if: matrix.language == 'ruby'
         # The server is there, as for anyone who used the extension before. On its first use, it is installed for both

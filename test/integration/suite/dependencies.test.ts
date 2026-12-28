@@ -71,7 +71,7 @@ describe('dependencies of the review window', () => {
       asked.push(message, detail);
       return Promise.resolve(false);
     };
-    await vscode.commands.executeCommand('prReviewer.installDependencies');
+    await vscode.commands.executeCommand('prNavigator.installDependencies');
     assert.equal(asked[0], 'Install dependencies of pull request #8 by @someone?');
     assert.match(asked[1] ?? '', /third-party code.*can run scripts on this machine/);
     assert.match(asked[1] ?? '', /PR #8 \(tools\):\nnpm ci --prefix \.$/);
@@ -81,7 +81,7 @@ describe('dependencies of the review window', () => {
 
   it('installs after the user confirms, and navigation still works', async () => {
     setup.confirm = () => Promise.resolve(true);
-    await vscode.commands.executeCommand('prReviewer.installDependencies');
+    await vscode.commands.executeCommand('prNavigator.installDependencies');
     assert.equal(installed(), true);
     assert.deepEqual(await setup.missing(), []);
     await staysOn('head')();

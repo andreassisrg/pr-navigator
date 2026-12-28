@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, readFile, readdir, realpath, rename, rm, stat, symlink,
 import { join, relative, sep } from 'node:path';
 import { isInside, resolveInside } from './paths';
 
-const marker = '.pr-reviewer';
+const marker = '.pr-navigator';
 // Executables and caches are of no use to code navigation, and tools may write to them.
 const ignored = new Set(['.bin', '.cache', '.pnpm', '.store', '.vite', '.vite-temp', marker]);
 

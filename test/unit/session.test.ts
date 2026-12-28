@@ -137,6 +137,30 @@ describe('preparing a review session', () => {
     expect(await new SessionStore(link).fromWorkspaceFile(session.workspaceFile)).toEqual(session);
   });
 
+  it('joins the Ada projects of both sides, unless one has several', async () => {
+    const commit = (files: Record<string, string>) => {
+      write(fixture.remote, files);
+      git(fixture.remote, 'add', '-A');
+      git(fixture.remote, 'commit', '-qm', 'ada');
+      return git(fixture.remote, 'rev-parse', 'HEAD');
+    };
+    const before = git(fixture.remote, 'rev-parse', 'HEAD');
+    const mergeBaseSha = commit({ 'old.gpr': 'project Old is end Old;\n' });
+    git(fixture.remote, 'mv', 'old.gpr', 'new.gpr');
+    const headSha = commit({});
+    const several = commit({ 'tests.gpr': 'project Tests is end Tests;\n' });
+    const settings = async (number: number, head: string) => {
+      const { root, workspaceFile } = await store.prepare({ ...request(), pullRequest: { ...request().pullRequest, number, headSha: head, mergeBaseSha } });
+      const { settings } = JSON.parse(readFileSync(workspaceFile, 'utf8')) as { settings: Record<string, string> };
+      return { root, file: settings['ada.projectFile'] };
+    };
+    const { root, file } = await settings(21, headSha);
+    expect(file).toBe(join(root, 'review.gpr'));
+    expect(readFileSync(file!, 'utf8')).toContain('("head/new.gpr", "base/old.gpr")');
+    expect((await settings(22, several)).file).toBeUndefined();
+    git(fixture.remote, 'reset', '-q', '--hard', before);
+  });
+
   it('reuses the session when the same pull request is opened again', async () => {
     const [first, second] = await Promise.all([openSession(store, request()), openSession(store, request())]);
     const third = await openSession(store, request({ fetchUrl: join(fixture.root, 'offline') }));

@@ -79,6 +79,49 @@ export function createFixture(): Fixture {
   return { root, remote, clone, baseSha, headSha };
 }
 
+export interface Conflicts {
+  root: string;
+  remote: string;
+  clone: string;
+  /** Where the pull request left `main`. */
+  baseSha: string;
+  mainSha: string;
+  headSha: string;
+}
+
+/** A pull request from `feature` that conflicts with what happened on `main`, in every way that can be resolved in the review. */
+export function createConflicts(): Conflicts {
+  const root = realpathSync.native(mkdtempSync(join(tmpdir(), 'prc-')));
+  const remote = join(root, 'remote');
+  const clone = join(root, 'clone');
+  mkdirSync(remote);
+  git(remote, 'init', '-q', '-b', 'main');
+  git(remote, 'config', 'uploadpack.allowAnySHA1InWant', 'true');
+  git(remote, 'config', 'core.autocrlf', 'false');
+  const side = (name: string, byte: number, extra: Record<string, string>) => {
+    write(remote, { 'src/ação.ts': `export const first = 1;\nexport const text = '${name}';\nexport const last = 3;\n`, ...extra });
+    writeFileSync(join(remote, 'data.bin'), Buffer.from([0, byte]));
+    writeFileSync(join(remote, 'latin1.txt'), Buffer.from([0x63, 0xe7, byte, 0x0a]));
+    return commit(name);
+  };
+  const commit = (message: string) => {
+    git(remote, 'add', '-A');
+    git(remote, 'commit', '-qm', message);
+    return git(remote, 'rev-parse', 'HEAD');
+  };
+  const baseSha = side('original', 0x61, { 'deleted here.txt': 'a\n', 'deleted-there.txt': 'b\n' });
+  git(remote, 'checkout', '-qb', 'feature');
+  git(remote, 'rm', '-q', 'deleted here.txt');
+  const headSha = side('from the pull request', 0x62, { 'deleted-there.txt': 'changed\n', 'added.txt': 'one\n' });
+  git(remote, 'checkout', '-q', 'main');
+  git(remote, 'rm', '-q', 'deleted-there.txt');
+  const mainSha = side('from main', 0x63, { 'deleted here.txt': 'changed\n', 'added.txt': 'two\n', 'only-main.txt': 'new in main\n' });
+  git(root, 'clone', '-q', remote, clone);
+  git(clone, 'config', 'user.name', 'Ana');
+  git(clone, 'config', 'user.email', 'ana@example.com');
+  return { root, remote, clone, baseSha, mainSha, headSha };
+}
+
 export type Push = Pick<Fixture, 'headSha' | 'baseSha'>;
 
 const added = (count: number) => '// added\n'.repeat(count);
@@ -117,7 +160,7 @@ function commitAll(remote: string, message: string): string {
   return sha;
 }
 
-export function removeFixture(fixture: Fixture): void {
+export function removeFixture(fixture: Pick<Fixture, 'root'>): void {
   rmSync(fixture.root, { recursive: true, force: true, maxRetries: 5 });
 }
 

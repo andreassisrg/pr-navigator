@@ -17,9 +17,9 @@ describe('the pull request list', () => {
   });
 
   const answer = async (mode: string) => {
-    const { apiUrl } = JSON.parse(process.env['PR_REVIEWER_TEST'] ?? '') as { apiUrl: string };
+    const { apiUrl } = JSON.parse(process.env['PR_NAVIGATOR_TEST'] ?? '') as { apiUrl: string };
     await fetch(`${apiUrl}/test/${mode}`);
-    await vscode.commands.executeCommand('prReviewer.refreshPullRequests');
+    await vscode.commands.executeCommand('prNavigator.refreshPullRequests');
   };
   const git = (...args: string[]) => execFileSync('git', args, { cwd: vscode.workspace.workspaceFolders?.[0]?.uri.fsPath });
   const labels = (nodes: ListNode[]) => nodes.map((node) => list.getTreeItem(node).label);
@@ -31,7 +31,7 @@ describe('the pull request list', () => {
   });
 
   it('shows the three groups after signing in', async () => {
-    await vscode.commands.executeCommand('prReviewer.signIn');
+    await vscode.commands.executeCommand('prNavigator.signIn');
     const roots = await list.getChildren();
     assert.equal(list.state, 'ready');
     assert.deepEqual(labels(roots), groups);
@@ -70,7 +70,7 @@ describe('the pull request list', () => {
 
   it('separates repositories, and opens a pull request from the one it was listed in', async () => {
     git('remote', 'add', 'other', 'https://github.com/octo/other.git');
-    await vscode.commands.executeCommand('prReviewer.refreshPullRequests');
+    await vscode.commands.executeCommand('prNavigator.refreshPullRequests');
     const roots = await list.getChildren();
     assert.deepEqual(labels(roots), ['octo/demo', 'octo/other']);
 
@@ -108,37 +108,37 @@ describe('the pull request list', () => {
       offered.push(items.map(({ label, description }) => `${label} | ${description}`));
       return Promise.resolve(accept ? items : undefined);
     };
-    await vscode.commands.executeCommand('prReviewer.cleanUpReviews');
+    await vscode.commands.executeCommand('prNavigator.cleanUpReviews');
     assert.deepEqual(offered, []);
     await answer('closed');
-    await vscode.commands.executeCommand('prReviewer.cleanUpReviews');
+    await vscode.commands.executeCommand('prNavigator.cleanUpReviews');
     assert.deepEqual(offered, [['#7 Modernize (octo/demo) | Closed · 1 MB']]);
     assert.equal((await stored.getChildren()).length, 1);
     accept = true;
-    await vscode.commands.executeCommand('prReviewer.cleanUpReviews');
+    await vscode.commands.executeCommand('prNavigator.cleanUpReviews');
     assert.deepEqual(await stored.getChildren(), []);
     await answer('ok');
   });
 
   it('finishes a review from its row, after a warning when GitHub cannot be asked about drafts', async () => {
-    await vscode.commands.executeCommand('prReviewer.openPullRequest', 7, { owner: 'octo', repo: 'demo', clonePath: git('rev-parse', '--show-toplevel').toString().trim() });
+    await vscode.commands.executeCommand('prNavigator.openPullRequest', 7, { owner: 'octo', repo: 'demo', clonePath: git('rev-parse', '--show-toplevel').toString().trim() });
     const [review] = await stored.getChildren();
     assert.ok(review);
     const asked: string[] = [];
     let accept = false;
     stored.confirm = (_number, detail) => { asked.push(detail); return Promise.resolve(accept); };
-    await vscode.commands.executeCommand('prReviewer.finishReview', review);
+    await vscode.commands.executeCommand('prNavigator.finishReview', review);
     assert.match(asked[0] ?? '', /could not be asked/);
     assert.equal((await stored.getChildren()).length, 1);
     accept = true;
-    await vscode.commands.executeCommand('prReviewer.finishReview', review);
+    await vscode.commands.executeCommand('prNavigator.finishReview', review);
     assert.deepEqual(await stored.getChildren(), []);
   });
 
   it('gives guidance when no folder has a GitHub repository', async () => {
     git('remote', 'remove', 'origin');
     git('remote', 'remove', 'other');
-    await vscode.commands.executeCommand('prReviewer.refreshPullRequests');
+    await vscode.commands.executeCommand('prNavigator.refreshPullRequests');
     assert.deepEqual(await list.getChildren(), []);
     assert.equal(list.state, 'noRepository');
   });

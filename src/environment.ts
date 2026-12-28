@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import { githubCredentials } from './git/git';
 import { findGitHubToken, getGitHubToken, signInAgain } from './github/auth';
 import type { RepositoryId } from './github/remote';
-import { askAboutTrust } from './review/trust';
+import { askAboutTrust, type TrustAnswer } from './review/trust';
 
 /** Where the extension reaches GitHub. Replaced by a local server only in automated tests. */
 export interface Environment {
@@ -13,14 +13,15 @@ export interface Environment {
   signIn(): Promise<void>;
   onDidChangeSession: vscode.Event<void>;
   fetchSource(repository: RepositoryId): Promise<{ fetchUrl: string; fetchEnv?: Record<string, string> }>;
-  openWindow(workspaceFile: string): Promise<void>;
+  /** Opens a folder or workspace, in place of what this window shows unless told otherwise. */
+  openWindow(target: vscode.Uri, newWindow?: boolean): Promise<void>;
   closeWindow(): Promise<void>;
   /** Asks whether to open a pull request in a window that VS Code trusts already. */
-  confirmTrusted(pullRequest: { number: number; author: string }): Promise<boolean>;
+  confirmTrusted(pullRequest: { number: number; author: string }): Promise<TrustAnswer>;
 }
 
 export function createEnvironment(context: vscode.ExtensionContext): Environment {
-  const test = process.env['PR_REVIEWER_TEST'];
+  const test = process.env['PR_NAVIGATOR_TEST'];
   if (context.extensionMode === vscode.ExtensionMode.Test && test) {
     const { apiUrl, fetchUrl, trust = true } = JSON.parse(test) as { apiUrl: string; fetchUrl: string; trust?: boolean };
     // Starts signed out, so tests can cover both states.
@@ -42,7 +43,7 @@ export function createEnvironment(context: vscode.ExtensionContext): Environment
       fetchSource: () => Promise.resolve({ fetchUrl }),
       openWindow: () => Promise.resolve(),
       closeWindow: () => Promise.resolve(),
-      confirmTrusted: () => Promise.resolve(trust),
+      confirmTrusted: () => Promise.resolve(trust ? 'open' : 'stay'),
     };
   }
   return {
@@ -61,8 +62,8 @@ export function createEnvironment(context: vscode.ExtensionContext): Environment
       fetchUrl: `https://github.com/${owner}/${repo}.git`,
       fetchEnv: githubCredentials(await getGitHubToken()),
     }),
-    openWindow: async (workspaceFile) => {
-      await vscode.commands.executeCommand('vscode.openFolder', vscode.Uri.file(workspaceFile), { forceNewWindow: true });
+    openWindow: async (target, newWindow = false) => {
+      await vscode.commands.executeCommand('vscode.openFolder', target, newWindow ? { forceNewWindow: true } : { forceReuseWindow: true });
     },
     closeWindow: async () => {
       await vscode.commands.executeCommand('workbench.action.closeWindow');

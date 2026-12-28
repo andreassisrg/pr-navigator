@@ -4,16 +4,17 @@ import type { DiffView } from '../review/diffView';
 import { pairOf } from '../review/sideMap';
 import { plainText } from '../treeMessages';
 import { buildFileTree, filesInOrder, type FileTreeNode } from './fileTree';
+import type { Viewed } from './viewed';
 
 /** Only the items of this view use it, so no other file in the window changes color. */
-const fileScheme = 'pr-reviewer-file';
+const fileScheme = 'pr-navigator-file';
 
 // Own colors: the ones of the Git extension do not exist until the window is trusted.
 const looks: Record<ChangedFile['status'], { badge: string; label: string; color: string }> = {
-  added: { badge: 'A', label: 'Added', color: 'prReviewer.addedForeground' },
-  deleted: { badge: 'D', label: 'Deleted', color: 'prReviewer.deletedForeground' },
-  modified: { badge: 'M', label: 'Modified', color: 'prReviewer.modifiedForeground' },
-  renamed: { badge: 'R', label: 'Renamed', color: 'prReviewer.renamedForeground' },
+  added: { badge: 'A', label: 'Added', color: 'prNavigator.addedForeground' },
+  deleted: { badge: 'D', label: 'Deleted', color: 'prNavigator.deletedForeground' },
+  modified: { badge: 'M', label: 'Modified', color: 'prNavigator.modifiedForeground' },
+  renamed: { badge: 'R', label: 'Renamed', color: 'prNavigator.renamedForeground' },
 };
 
 export class ChangedFilesView implements vscode.TreeDataProvider<FileTreeNode>, vscode.FileDecorationProvider {
@@ -28,8 +29,12 @@ export class ChangedFilesView implements vscode.TreeDataProvider<FileTreeNode>, 
   private last: ChangedFile | undefined;
   private opened: ChangedFile | undefined;
   private tree?: vscode.TreeView<FileTreeNode>;
+  readonly status = vscode.window.createStatusBarItem('prNavigator.viewed', vscode.StatusBarAlignment.Left, 61);
 
-  constructor(files: readonly ChangedFile[], private readonly view: DiffView) {
+  constructor(
+    private readonly number: number, files: readonly ChangedFile[], private readonly view: DiffView, private readonly viewed: Viewed,
+    private readonly report: (error: unknown) => void,
+  ) {
     this.setFiles(files);
   }
 
@@ -37,9 +42,9 @@ export class ChangedFilesView implements vscode.TreeDataProvider<FileTreeNode>, 
   update(files: readonly ChangedFile[]): void {
     this.setFiles(files);
     this.changed.fire();
-    if (this.tree) this.tree.description = String(this.files.length);
     this.current = this.last = this.opened = undefined;
     this.follow();
+    this.showProgress();
   }
 
   private setFiles(files: readonly ChangedFile[]): void {
@@ -55,20 +60,57 @@ export class ChangedFilesView implements vscode.TreeDataProvider<FileTreeNode>, 
   }
 
   register(): vscode.Disposable {
-    const tree = vscode.window.createTreeView('prReviewer.changedFiles', { treeDataProvider: this, showCollapseAll: true });
-    tree.description = String(this.files.length);
+    const tree = vscode.window.createTreeView('prNavigator.changedFiles', { treeDataProvider: this, showCollapseAll: true });
+    tree.title = `#${this.number}`;
     this.tree = tree;
+    this.status.name = 'Viewed Files';
+    this.status.command = 'prNavigator.changedFiles.focus';
     this.follow();
+    this.showProgress();
+    this.status.show();
     return vscode.Disposable.from(
       tree,
+      this.status,
+      tree.onDidChangeCheckboxState(({ items }) => {
+        for (const [node, state] of items) if (node.kind === 'file') void this.setViewed(node.file, state === vscode.TreeItemCheckboxState.Checked);
+      }),
       tree.onDidChangeVisibility(() => this.mark()),
       vscode.window.registerFileDecorationProvider(this),
       vscode.window.tabGroups.onDidChangeTabs(() => this.follow()),
       vscode.window.tabGroups.onDidChangeTabGroups(() => this.follow()),
-      vscode.commands.registerCommand('prReviewer.openChangedFile', (path: unknown) => this.open(this.files.find((file) => file.path === path))),
-      vscode.commands.registerCommand('prReviewer.nextChangedFile', () => this.step(1)),
-      vscode.commands.registerCommand('prReviewer.previousChangedFile', () => this.step(-1)),
+      vscode.commands.registerCommand('prNavigator.openChangedFile', (path: unknown) => this.open(this.files.find((file) => file.path === path))),
+      vscode.commands.registerCommand('prNavigator.markViewed', () => this.setViewed(this.current, true)),
+      vscode.commands.registerCommand('prNavigator.unmarkViewed', () => this.setViewed(this.current, false)),
+      vscode.commands.registerCommand('prNavigator.nextChangedFile', () => this.step(1)),
+      vscode.commands.registerCommand('prNavigator.previousChangedFile', () => this.step(-1)),
     );
+  }
+
+  /** The marks on GitHub were loaded or forgotten. */
+  viewedChanged(): void {
+    this.changed.fire();
+    this.showProgress();
+  }
+
+  private async setViewed(file: ChangedFile | undefined, viewed: boolean): Promise<void> {
+    if (!file) return;
+    try {
+      await this.viewed.set(file.path, viewed);
+    } catch (error) {
+      this.report(error);
+    }
+    // Also takes back the check of a failed attempt.
+    this.viewedChanged();
+  }
+
+  private showProgress(): void {
+    const count = this.files.filter(({ path }) => this.viewed.has(path)).length;
+    const progress = `${count}/${this.files.length}`;
+    if (this.tree) this.tree.description = `${progress} viewed`;
+    this.status.text = `$(eye) ${progress}`;
+    this.status.tooltip = `You viewed ${count} of ${this.files.length} changed files`;
+    void vscode.commands.executeCommand('setContext', 'prNavigator.currentFile',
+      this.current && (this.viewed.has(this.current.path) ? 'viewed' : 'notViewed'));
   }
 
   get first(): ChangedFile | undefined {
@@ -96,21 +138,28 @@ export class ChangedFilesView implements vscode.TreeDataProvider<FileTreeNode>, 
     }
     const { path, status, previousPath, binary } = node.file;
     const { label } = looks[status];
+    const viewed = this.viewed.has(path);
     const previous = previousPath === undefined ? undefined : plainText(previousPath);
     item.id = path;
     // The query tells the decoration provider, which only receives this address, what happened to the file.
-    item.resourceUri = vscode.Uri.from({ scheme: fileScheme, path: `/${path}`, query: status });
+    item.resourceUri = vscode.Uri.from({ scheme: fileScheme, path: `/${path}`, query: viewed ? `${status}&viewed` : status });
+    item.checkboxState = {
+      state: viewed ? vscode.TreeItemCheckboxState.Checked : vscode.TreeItemCheckboxState.Unchecked,
+      tooltip: viewed ? 'Viewed' : 'Mark as viewed',
+      accessibilityInformation: { label: `Viewed, ${plainText(path)}` },
+    };
     item.description = [previous && `← ${previous}`, binary && 'Binary'].filter(Boolean).join(' · ');
-    item.tooltip = `${plainText(path)}\n${previous ? `Renamed from ${previous}` : label}${binary ? '\nBinary file' : ''}`;
-    item.accessibilityInformation = { label: `${plainText(path)}, ${previous ? `renamed from ${previous}` : label}${binary ? ', binary file' : ''}` };
-    item.command = { command: 'prReviewer.openChangedFile', title: 'Open Changes', arguments: [path] };
+    item.tooltip = `${plainText(path)}\n${previous ? `Renamed from ${previous}` : label}${binary ? '\nBinary file' : ''}${viewed ? '\nViewed' : ''}`;
+    item.accessibilityInformation = { label: `${plainText(path)}, ${previous ? `renamed from ${previous}` : label}${binary ? ', binary file' : ''}${viewed ? ', viewed' : ''}` };
+    item.command = { command: 'prNavigator.openChangedFile', title: 'Open Changes', arguments: [path] };
     return item;
   }
 
   provideFileDecoration(uri: vscode.Uri): vscode.FileDecoration | undefined {
-    if (uri.scheme !== fileScheme || !Object.hasOwn(looks, uri.query)) return undefined;
-    const { badge, label, color } = looks[uri.query as ChangedFile['status']];
-    return new vscode.FileDecoration(badge, label, new vscode.ThemeColor(color));
+    const [status = '', viewed] = uri.query.split('&');
+    if (uri.scheme !== fileScheme || !Object.hasOwn(looks, status)) return undefined;
+    const { badge, label, color } = looks[status as ChangedFile['status']];
+    return new vscode.FileDecoration(badge, label, new vscode.ThemeColor(viewed ? 'prNavigator.viewedForeground' : color));
   }
 
   async open(file: ChangedFile | undefined): Promise<void> {
@@ -133,6 +182,7 @@ export class ChangedFilesView implements vscode.TreeDataProvider<FileTreeNode>, 
     this.current = shown;
     this.last = shown ?? this.last;
     this.mark();
+    this.showProgress();
   }
 
   private shown(): ChangedFile | undefined {

@@ -1,45 +1,37 @@
 import { randomBytes } from 'node:crypto';
 import * as vscode from 'vscode';
 import type { Environment } from '../environment';
-import { overallState, type Check, type CheckState } from '../github/checks';
-import { GitHubClient, GitHubError, type PullRequestState } from '../github/client';
+import { overallState, type Check } from '../github/checks';
+import { GitHubClient, GitHubError } from '../github/client';
+import { notify } from '../notify';
 import type { ReviewSession } from '../review/session';
-import { describeError, errorMessages, messageItem, plainText, type MessageNode } from '../treeMessages';
-import { descriptionPage } from './description';
+import { describeError, plainText, withoutIcons } from '../treeMessages';
 import { openLinkCommandFor } from './links';
 import { OverviewLoader } from './loader';
+import { pullRequestPage } from './page';
+import { checkIcon, describeChecks, describeMerge, stateLabels } from './summary';
 
-export type OverviewNode =
-  | { kind: 'title' | 'state' | 'branches' | 'description' | 'checks' | 'link' }
-  | { kind: 'check'; check: Check }
-  | MessageNode;
+const showCommand = 'prNavigator.showPullRequest';
+const refreshCommand = 'prNavigator.refreshOverview';
+const checksCommand = 'prNavigator.showChecks';
 
-const viewId = 'prReviewer.overview';
-const refreshCommand = 'prReviewer.refreshOverview';
+interface CheckItem extends vscode.QuickPickItem { check: Check }
 
-const icon = (id: string, color?: string) => new vscode.ThemeIcon(id, color ? new vscode.ThemeColor(color) : undefined);
-
-const states: Record<PullRequestState, { label: string; icon: vscode.ThemeIcon }> = {
-  open: { label: 'Open', icon: icon('git-pull-request', 'charts.green') },
-  draft: { label: 'Draft', icon: icon('git-pull-request-draft', 'descriptionForeground') },
-  closed: { label: 'Closed', icon: icon('git-pull-request-closed', 'charts.red') },
-  merged: { label: 'Merged', icon: icon('git-merge', 'charts.purple') },
-};
-
-const checkIcons: Record<CheckState | 'none', vscode.ThemeIcon> = {
-  success: icon('pass', 'testing.iconPassed'),
-  failure: icon('error', 'testing.iconFailed'),
-  pending: icon('clock', 'charts.yellow'),
-  neutral: icon('circle-slash', 'descriptionForeground'),
-  none: icon('circle-slash', 'descriptionForeground'),
-};
-
-/** What GitHub says about the pull request under review. */
-export class Overview implements vscode.TreeDataProvider<OverviewNode> {
-  private readonly changed = new vscode.EventEmitter<void>();
-  readonly onDidChangeTreeData = this.changed.event;
+/** What GitHub says about the pull request under review: in short in the status bar, and in full in a page. */
+export class Overview {
   readonly loader: OverviewLoader;
   panel?: vscode.WebviewPanel;
+  /** Replaced in tests, which cannot click. */
+  choose: (items: CheckItem[]) => Thenable<CheckItem | undefined> = (items) =>
+    vscode.window.showQuickPick(items, { title: 'Checks', placeHolder: 'Choose one to open it on the web', matchOnDescription: true });
+  private readonly changed = new vscode.EventEmitter<void>();
+  /** GitHub answered, or could not be asked. */
+  readonly onDidChange = this.changed.event;
+  readonly status = {
+    pullRequest: item('pullRequest', 'Pull Request', 64, showCommand),
+    merge: item('merge', 'Merge Status', 63, showCommand),
+    checks: item('checks', 'Checks', 62, checksCommand),
+  };
   private shownPage = '';
 
   constructor(private readonly session: ReviewSession, private readonly environment: Environment, private readonly log: vscode.LogOutputChannel) {
@@ -52,18 +44,21 @@ export class Overview implements vscode.TreeDataProvider<OverviewNode> {
     this.loader = new OverviewLoader({
       details: () => client.getPullRequestDetails(pullRequest, pullRequest.number),
       checks: () => client.getChecks(pullRequest, pullRequest.headSha),
+      merge: () => client.getMergeInfo(pullRequest),
     }, () => this.show());
   }
 
   register(): vscode.Disposable {
-    const tree = vscode.window.createTreeView(viewId, { treeDataProvider: this });
-    this.loader.setVisible(tree.visible);
+    this.showStatus();
+    this.loader.setVisible(vscode.window.state.focused);
     return vscode.Disposable.from(
-      tree,
-      tree.onDidChangeVisibility(({ visible }) => this.loader.setVisible(visible)),
+      this.changed,
+      ...Object.values(this.status),
+      vscode.window.onDidChangeWindowState(({ focused }) => this.loader.setVisible(focused)),
       vscode.commands.registerCommand(refreshCommand, () => this.refresh()),
-      vscode.commands.registerCommand('prReviewer.showDescription', () => this.showDescription()),
-      vscode.commands.registerCommand('prReviewer.signIn', () => this.signIn()),
+      vscode.commands.registerCommand(showCommand, () => this.open()),
+      vscode.commands.registerCommand(checksCommand, () => this.pickCheck()),
+      vscode.commands.registerCommand('prNavigator.signIn', () => this.signIn()),
       this.environment.onDidChangeSession(() => {
         // Without a problem to solve, a session of another extension changes nothing here.
         if (this.loader.error !== undefined) void this.refresh();
@@ -73,98 +68,80 @@ export class Overview implements vscode.TreeDataProvider<OverviewNode> {
   }
 
   refresh(): Thenable<void> {
-    return vscode.window.withProgress({ location: { viewId } }, () => this.loader.refresh());
+    return vscode.window.withProgress(
+      { location: vscode.ProgressLocation.Window, title: 'Refreshing the pull request' }, () => this.loader.refresh());
   }
 
-  getChildren(node?: OverviewNode): OverviewNode[] {
-    const { details, checks, error } = this.loader;
-    if (node) return node.kind === 'checks' ? (checks ?? []).map((check) => ({ kind: 'check', check })) : [];
-    const nodes: OverviewNode[] = error === undefined ? [] : errorMessages(error, 'Could not load the pull request', refreshCommand);
-    nodes.push({ kind: 'title' }, { kind: 'state' });
-    if (details) nodes.push({ kind: 'branches' }, { kind: 'description' });
-    if (checks) nodes.push({ kind: 'checks' });
-    nodes.push({ kind: 'link' });
-    return nodes;
-  }
-
-  // Labels, descriptions and tooltips stay plain strings: everything from GitHub is untrusted.
-  getTreeItem(node: OverviewNode): vscode.TreeItem {
-    if (node.kind === 'message') return messageItem(node);
-    if (node.kind === 'check') return checkItem(node.check);
-    const { details, checks = [] } = this.loader;
-    const item = new vscode.TreeItem('');
-    item.id = node.kind;
-    switch (node.kind) {
-      case 'title':
-        item.label = this.title;
-        item.tooltip = this.title;
-        item.iconPath = details ? states[details.state].icon : icon('git-pull-request');
-        break;
-      case 'state': {
-        const author = plainText(details?.author ?? this.session.pullRequest.author);
-        item.label = details ? states[details.state].label : author;
-        item.description = details ? `by ${author}` : 'Author';
-        item.iconPath = icon('account');
-        break;
-      }
-      case 'branches': {
-        const { base = '', head = '' } = details ?? {};
-        item.label = plainText(`${base} ← ${head}`);
-        item.tooltip = plainText(`Merges ${head} into ${base}`);
-        item.iconPath = icon('git-branch');
-        break;
-      }
-      case 'description':
-        item.label = 'Description';
-        item.description = details?.descriptionHtml.trim() ? undefined : 'None provided';
-        item.tooltip = 'Show the description';
-        item.iconPath = icon('book');
-        item.command = { command: 'prReviewer.showDescription', title: 'Show Description' };
-        break;
-      case 'checks':
-        item.label = 'Checks';
-        item.description = summarize(checks);
-        item.iconPath = checkIcons[overallState(checks)];
-        if (checks.length > 0) item.collapsibleState = vscode.TreeItemCollapsibleState.Expanded;
-        break;
-      case 'link':
-        item.label = 'Open on GitHub';
-        item.iconPath = icon('link-external');
-        item.command = openLinkCommandFor(this.session.pullRequest.url);
-    }
-    return item;
-  }
-
-  showDescription(): void {
-    if (!this.loader.details) return;
+  /** Shows the page, or what keeps it from being shown. */
+  async open(): Promise<void> {
+    if (this.loader.error !== undefined || !this.loader.details) await this.loader.refresh();
+    const { error, details } = this.loader;
+    if (error !== undefined) void this.explain(error);
+    if (!details) return;
     if (!this.panel) {
-      this.panel = vscode.window.createWebviewPanel('prReviewer.description', `Description (PR #${this.session.pullRequest.number})`,
+      this.panel = vscode.window.createWebviewPanel('prNavigator.pullRequest', `Pull Request #${this.session.pullRequest.number}`,
         vscode.ViewColumn.Active, { enableScripts: false, enableForms: false, enableCommandUris: false, localResourceRoots: [], enableFindWidget: true });
       this.panel.onDidDispose(() => { this.panel = undefined; });
       this.shownPage = '';
     }
-    this.renderDescription();
+    this.renderPage();
     this.panel.reveal();
   }
 
+  private async explain(error: unknown): Promise<void> {
+    const signIn = 'Sign In';
+    const tryAgain = 'Try Again';
+    const expired = error instanceof GitHubError && (error.kind === 'unauthorized' || error.kind === 'sso');
+    const choice = await notify.warn(describeError(error), ...(expired ? [signIn] : []), tryAgain);
+    if (choice === signIn) await this.signIn();
+    else if (choice === tryAgain) await this.open();
+  }
+
+  private async pickCheck(): Promise<void> {
+    const items = (this.loader.checks ?? []).map((check): CheckItem => ({
+      label: `$(${checkIcon(check.state)}) ${withoutIcons(plainText(check.name))}`, description: withoutIcons(plainText(check.detail)), check,
+    }));
+    if (items.length === 0) return;
+    const command = openLinkCommandFor((await this.choose(items))?.check.url);
+    if (command) await vscode.commands.executeCommand(command.command, ...(command.arguments ?? []) as unknown[]);
+  }
+
   private get title(): string {
-    const { number, title } = this.session.pullRequest;
-    return plainText(`#${number} ${this.loader.details?.title ?? title}`);
+    return plainText(this.loader.details?.title ?? this.session.pullRequest.title);
   }
 
   private show(): void {
-    if (this.loader.error !== undefined) this.log.warn(`Loading the overview: ${describeError(this.loader.error)}`);
-    this.renderDescription();
+    if (this.loader.error !== undefined) this.log.warn(`Loading the pull request: ${describeError(this.loader.error)}`);
+    this.showStatus();
+    this.renderPage();
     this.changed.fire();
   }
 
-  private renderDescription(): void {
-    const { details } = this.loader;
+  // Tooltips stay plain strings, and nothing else from GitHub reaches the labels: a name could contain an icon.
+  private showStatus(): void {
+    const { details, checks = [], merge, error } = this.loader;
+    const { number } = this.session.pullRequest;
+    const { status } = this;
+    status.pullRequest.text = `$(${error === undefined ? 'git-pull-request' : 'warning'}) #${number}${details ? ` ${stateLabels[details.state]}` : ''}`;
+    status.pullRequest.tooltip = [`#${number} ${this.title}`, error === undefined ? 'Show the pull request' : describeError(error)].join('\n');
+    status.pullRequest.backgroundColor = error === undefined ? undefined : new vscode.ThemeColor('statusBarItem.warningBackground');
+    fill(status.merge, describeMerge(merge));
+    fill(status.checks, describeChecks(checks));
+    status.pullRequest.show();
+  }
+
+  private renderPage(): void {
+    const { details, checks = [], merge } = this.loader;
     if (!this.panel || !details) return;
-    const content = `${this.title}\n${details.descriptionHtml}`;
+    const { number, url } = this.session.pullRequest;
+    const page = {
+      title: `#${number} ${this.title}`, url, state: details.state, author: plainText(details.author), base: plainText(details.base), head: plainText(details.head),
+      merge: describeMerge(merge)?.detail, checks, checksState: overallState(checks), descriptionHtml: details.descriptionHtml,
+    };
+    const content = JSON.stringify(page);
     if (content === this.shownPage) return; // Setting the same page again would lose the reader's place.
     this.shownPage = content;
-    this.panel.webview.html = descriptionPage(this.title, details.descriptionHtml, randomBytes(16).toString('hex'));
+    this.panel.webview.html = pullRequestPage(page, randomBytes(16).toString('hex'));
   }
 
   private async signIn(): Promise<void> {
@@ -178,19 +155,16 @@ export class Overview implements vscode.TreeDataProvider<OverviewNode> {
   }
 }
 
-function checkItem({ id, name, state, detail, url }: Check): vscode.TreeItem {
-  const item = new vscode.TreeItem(plainText(name));
-  item.id = id;
-  item.description = plainText(detail);
-  item.iconPath = checkIcons[state];
-  item.command = openLinkCommandFor(url);
-  item.tooltip = `${plainText(name)}\n${plainText(detail)}${item.command ? '' : '\nThis check has no link'}`;
-  return item;
+function item(id: string, name: string, priority: number, command: string): vscode.StatusBarItem {
+  const created = vscode.window.createStatusBarItem(`prNavigator.${id}`, vscode.StatusBarAlignment.Left, priority);
+  created.name = name;
+  created.command = command;
+  return created;
 }
 
-function summarize(checks: readonly Check[]): string {
-  if (checks.length === 0) return 'None';
-  const count = (wanted: CheckState) => checks.filter(({ state }) => state === wanted).length;
-  return ([['failure', 'failed'], ['pending', 'pending'], ['neutral', 'neutral'], ['success', 'passed']] as const)
-    .filter(([state]) => count(state) > 0).map(([state, label]) => `${count(state)} ${label}`).join(', ');
+function fill(target: vscode.StatusBarItem, content: { icon: string; label: string; detail: string } | undefined): void {
+  if (!content) return target.hide();
+  target.text = `$(${content.icon}) ${content.label}`;
+  target.tooltip = content.detail;
+  target.show();
 }

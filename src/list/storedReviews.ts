@@ -7,9 +7,10 @@ import { notify } from '../notify';
 import { confirmFinish, describeLosses } from '../review/finishReview';
 import { describeSize, folderSize } from '../review/folderSize';
 import type { SessionStore, StoredReview } from '../review/session';
-import { describeError, plainText } from '../treeMessages';
+import type { Windows } from '../review/windows';
+import { describeError, plainText, withoutIcons } from '../treeMessages';
 
-const viewId = 'prReviewer.storedReviews';
+const viewId = 'prNavigator.storedReviews';
 
 type Client = Pick<GitHubClient, 'getReviewState' | 'getPullRequestDetails'>;
 interface CleanUpItem extends vscode.QuickPickItem { review: StoredReview }
@@ -25,20 +26,20 @@ export class StoredReviews implements vscode.TreeDataProvider<StoredReview> {
   private shown = '';
 
   constructor(
-    private readonly store: SessionStore, private readonly environment: Environment, private readonly client: Client,
+    private readonly store: SessionStore, private readonly environment: Environment, private readonly windows: Windows, private readonly client: Client,
     private readonly log: vscode.LogOutputChannel, private readonly report: (error: unknown) => void,
   ) {}
 
   register(): vscode.Disposable {
     const command = (name: string, run: (review?: StoredReview) => Promise<unknown>) =>
-      vscode.commands.registerCommand(`prReviewer.${name}`, (review?: StoredReview) => run(review).catch(this.report));
+      vscode.commands.registerCommand(`prNavigator.${name}`, (review?: StoredReview) => run(review).catch(this.report));
     const stop = new AbortController();
     void this.follow(stop.signal);
     return vscode.Disposable.from(
       this.changed,
       { dispose: () => stop.abort() },
       vscode.window.registerTreeDataProvider(viewId, this),
-      command('openStoredReview', async (review) => { if (review) await this.environment.openWindow(review.session.workspaceFile); }),
+      command('openStoredReview', async (review) => { if (review) await this.windows.enter(review.session); }),
       command('finishReview', (review) => this.finish(review)),
       command('cleanUpReviews', () => this.cleanUp()),
     );
@@ -47,7 +48,7 @@ export class StoredReviews implements vscode.TreeDataProvider<StoredReview> {
   async getChildren(review?: StoredReview): Promise<StoredReview[]> {
     if (review) return [];
     const reviews = await this.store.list();
-    void vscode.commands.executeCommand('setContext', 'prReviewer.hasStoredReviews', reviews.length > 0);
+    void vscode.commands.executeCommand('setContext', 'prNavigator.hasStoredReviews', reviews.length > 0);
     return reviews;
   }
 
@@ -61,7 +62,7 @@ export class StoredReviews implements vscode.TreeDataProvider<StoredReview> {
     item.tooltip = `${plainText(`#${number} ${title}`)}\n${owner}/${repo}\n${root}`;
     item.iconPath = new vscode.ThemeIcon(open ? 'eye' : 'archive');
     item.contextValue = open ? 'openReview' : 'storedReview';
-    item.command = { command: 'prReviewer.openStoredReview', title: 'Open Review', arguments: [review] };
+    item.command = { command: 'prNavigator.openStoredReview', title: 'Open Review', arguments: [review] };
     return item;
   }
 
@@ -165,14 +166,13 @@ export class StoredReviews implements vscode.TreeDataProvider<StoredReview> {
     const now = JSON.stringify(reviews.map(({ session, open }) => [session.root, open]));
     if (now === this.shown) return;
     this.shown = now;
-    void vscode.commands.executeCommand('setContext', 'prReviewer.hasStoredReviews', reviews.length > 0);
+    void vscode.commands.executeCommand('setContext', 'prNavigator.hasStoredReviews', reviews.length > 0);
     this.changed.fire();
   }
 }
 
 function labelOf({ session: { pullRequest: { owner, repo, number, title } } }: StoredReview): string {
-  // Quick picks turn $(name) into an icon.
-  return plainText(`#${number} ${title}`).replaceAll('$(', '$\u200b(') + ` (${owner}/${repo})`;
+  return withoutIcons(plainText(`#${number} ${title}`)) + ` (${owner}/${repo})`;
 }
 
 function chooseReviews(items: CleanUpItem[]): Thenable<readonly CleanUpItem[] | undefined> {

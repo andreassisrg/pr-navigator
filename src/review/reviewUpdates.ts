@@ -49,7 +49,7 @@ export class ReviewUpdates {
       { dispose: () => clearInterval(timer) },
       vscode.window.onDidChangeWindowState(() => this.poll()),
       conversation.onDidChange(() => { if (conversation.latestSha !== session.pullRequest.headSha) void this.check(); }),
-      vscode.commands.registerCommand('prReviewer.updateReview', () => this.update()),
+      vscode.commands.registerCommand('prNavigator.updateReview', () => this.update()),
     );
   }
 

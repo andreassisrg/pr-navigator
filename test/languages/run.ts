@@ -169,9 +169,9 @@ async function run(stage: string, vscodeExecutablePath: string): Promise<void> {
       extensionTestsPath: join(checkout, 'out', 'test', 'integration', 'index.js'),
       enableWorkspaceTrust: stage === 'restricted',
       extensionTestsEnv: {
-        PR_REVIEWER_STAGE: suite,
-        PR_REVIEWER_LANGUAGE: stage,
-        PR_REVIEWER_CACHES: caches,
+        PR_NAVIGATOR_STAGE: suite,
+        PR_NAVIGATOR_LANGUAGE: stage,
+        PR_NAVIGATOR_CACHES: caches,
         // Keeps the caches of the user as they are.
         GRADLE_USER_HOME: join(caches, 'gradle'),
         GOPATH: join(caches, 'go'),

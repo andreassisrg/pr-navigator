@@ -15,7 +15,7 @@ const submittedAs: Record<ReviewEvent, string> = {
 export class SubmitReview implements FormHandler {
   input: FormInput = { event: 'COMMENT', summary: '' };
   private readonly form = new ReviewForm(this);
-  private readonly status = vscode.window.createStatusBarItem('prReviewer.submitReview', vscode.StatusBarAlignment.Left);
+  private readonly status = vscode.window.createStatusBarItem('prNavigator.submitReview', vscode.StatusBarAlignment.Left);
   /** Kept between attempts, which is how a review that already arrived is recognized. */
   private outgoing: OutgoingReview | undefined;
   /** The summary saved on GitHub, as last put in the form. */
@@ -31,15 +31,15 @@ export class SubmitReview implements FormHandler {
 
   register(): vscode.Disposable {
     this.status.name = 'Pull Request Review';
-    this.status.command = 'prReviewer.submitReview';
+    this.status.command = 'prNavigator.submitReview';
     this.showStatus();
     this.status.show();
     return vscode.Disposable.from(
       this.status,
       { dispose: () => this.form.close() },
       this.conversation.onDidChange(() => this.refresh()),
-      vscode.commands.registerCommand('prReviewer.submitReview', () => this.open()),
-      vscode.commands.registerCommand('prReviewer.discardReview', () => this.discard()),
+      vscode.commands.registerCommand('prNavigator.submitReview', () => this.open()),
+      vscode.commands.registerCommand('prNavigator.discardReview', () => this.discard()),
     );
   }
 

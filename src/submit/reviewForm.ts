@@ -39,7 +39,7 @@ export class ReviewForm {
 
   show(): void {
     if (this.panel) return this.panel.reveal();
-    const panel = vscode.window.createWebviewPanel('prReviewer.submitReview', 'Submit Review', vscode.ViewColumn.Active, {
+    const panel = vscode.window.createWebviewPanel('prNavigator.submitReview', 'Submit Review', vscode.ViewColumn.Active, {
       enableScripts: true, localResourceRoots: [],
     });
     this.panel = panel;

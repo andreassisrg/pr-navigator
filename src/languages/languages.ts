@@ -13,6 +13,8 @@ const languages: Language[] = [
   { name: 'Python', ids: ['python'], extensions: ['ms-python.python'] },
   { name: 'Java', ids: ['java'], extensions: ['redhat.java'] },
   { name: 'C and C++', ids: ['c', 'cpp'], extensions: ['ms-vscode.cpptools', 'llvm-vs-code-extensions.vscode-clangd'] },
+  { name: 'Objective-C', ids: ['objective-c', 'objective-cpp'], extensions: ['llvm-vs-code-extensions.vscode-clangd', 'ms-vscode.cpptools'] },
+  { name: 'Ada', ids: ['ada'], files: /\.ad[abs]$/, extensions: ['AdaCore.ada'] },
   { name: 'C#', ids: ['csharp'], extensions: ['ms-dotnettools.csharp'] },
   { name: 'PHP', ids: ['php'], extensions: ['bmewburn.vscode-intelephense-client'] },
   { name: 'Ruby', ids: ['ruby'], extensions: ['Shopify.ruby-lsp'] },

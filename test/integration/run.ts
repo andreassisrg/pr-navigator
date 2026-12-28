@@ -7,9 +7,10 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { downloadAndUnzipVSCode, runTests } from '@vscode/test-electron';
 import { emulateFocus, freePort } from './focus';
 import { SessionStore } from '../../src/review/session';
-import { createFixture, forcePush, git, push, removeFixture } from '../fixtures';
+import { createConflicts, createFixture, forcePush, git, push, removeFixture } from '../fixtures';
 import { createGallery, galleryRequest } from '../gallery';
 import { createMonorepo, monorepoRequest } from '../monorepo';
+import { FakePulls } from './fakePulls';
 import { FakeReviews } from './fakeReviews';
 import { extensionId } from '../extensionId';
 
@@ -54,10 +55,17 @@ function limiter(size: number): <T>(task: () => Promise<T>) => Promise<T> {
   };
 }
 
+/** Lets every one finish before failing, so that none is left running. */
+async function all(tasks: Promise<void>[]): Promise<void> {
+  const failed = (await Promise.allSettled(tasks)).filter((result) => result.status === 'rejected');
+  if (failed.length > 0) throw new AggregateError(failed.map(({ reason }) => reason as unknown));
+}
+
 async function main(): Promise<void> {
   const fixture = createFixture();
   const monorepo = createMonorepo();
   const gallery = createGallery();
+  const conflicts = createConflicts();
   git(fixture.clone, 'remote', 'set-url', 'origin', 'https://github.com/octo/demo.git');
   const listClone = join(fixture.root, 'list');
   cpSync(fixture.clone, listClone, { recursive: true });
@@ -65,6 +73,7 @@ async function main(): Promise<void> {
     ({ number, title, user: { login }, draft: false, requested_reviewers: [], base: { repo: { full_name: 'octo/demo' } }, ...extra });
   // The list suite picks the next answers with a request to /test/<mode>.
   let mode = 'ok';
+  let overviewMode = '';
   const failures: Record<string, [number, Record<string, string>]> = {
     unauthorized: [401, {}], sso: [403, { 'x-github-sso': 'required' }], rateLimit: [429, {}],
     forbidden: [403, {}], notFound: [404, {}], server: [502, {}],
@@ -75,7 +84,24 @@ async function main(): Promise<void> {
   const versions: Record<string, { headSha: string; baseSha: string }> = { opened: fixture, push: push(fixture), forcePush: forcePush(fixture) };
   let version = versions['opened'] ?? fixture;
   const updateReviews = new FakeReviews(fixture.headSha);
+  const galleryPulls = new FakePulls({ owner: 'guest', repo: 'gallery', branch: 'redraw' }, () => gallery.headSha);
+  const conflictPulls = new FakePulls({ owner: 'octo', repo: 'boat', branch: 'feature' }, () => git(conflicts.remote, 'rev-parse', 'feature'));
   const server = createServer((request, response) => {
+    if (request.url === '/graphql' || request.url?.startsWith('/pulls/')) return void galleryPulls.handle(request, response);
+    if (request.url?.startsWith('/conflicts/')) {
+      const path = request.url.slice('/conflicts'.length);
+      const headSha = git(conflicts.remote, 'rev-parse', 'feature');
+      const answers: Record<string, unknown> = {
+        '/repos/octo/boat/pulls/11': {
+          number: 11, title: 'Paddle', state: 'open', html_url: 'https://github.com/octo/boat/pull/11', user: { login: 'someone' },
+          base: { ref: 'main', sha: conflicts.mainSha, user: { login: 'octo' } }, head: { ref: 'feature', sha: headSha, user: { login: 'octo' } },
+        },
+        [`/repos/octo/boat/compare/main...${headSha}`]: { merge_base_commit: { sha: git(conflicts.remote, 'merge-base', 'main', headSha) } },
+      };
+      if (path in answers) return void response.end(JSON.stringify(answers[path]));
+      if (path.startsWith('/repos/')) return void response.writeHead(404).end('{}');
+      return void conflictPulls.handle(request, response);
+    }
     if (request.url?.startsWith('/updates/')) {
       const path = request.url.slice('/updates'.length);
       const next = versions[path.slice('/test/'.length)];
@@ -108,7 +134,10 @@ async function main(): Promise<void> {
       return;
     }
     if (request.url?.startsWith('/test/')) {
-      mode = request.url.slice('/test/'.length);
+      const next = request.url.slice('/test/'.length);
+      // The overview suite runs at the same time as the list suite, so each has its own.
+      if (next.startsWith('overview-')) overviewMode = next;
+      else mode = next;
       response.end();
       return;
     }
@@ -118,12 +147,12 @@ async function main(): Promise<void> {
       else request.socket.destroy();
       return;
     }
-    if (mode === 'overview-offline' && request.url?.startsWith('/repos/octo/gallery/')) {
+    if (overviewMode === 'overview-offline' && request.url?.startsWith('/repos/octo/gallery/')) {
       request.socket.destroy();
       return;
     }
     const routes: Record<string, unknown> = {
-      ...galleryRoutes(gallery.headSha, mode === 'overview-finished'),
+      ...galleryRoutes(gallery.headSha, overviewMode === 'overview-finished'),
       '/repos/octo/demo/pulls/7': {
         number: 7, title: 'Modernize', state: mode === 'closed' ? 'closed' : 'open', html_url: 'https://github.com/octo/demo/pull/7', user: { login: 'someone' },
         base: { ref: 'main', sha: fixture.baseSha }, head: { sha: fixture.headSha },
@@ -146,7 +175,7 @@ async function main(): Promise<void> {
   const vscodeExecutablePath = await downloadAndUnzipVSCode(process.env['VSCODE_TEST_VERSION'] ?? 'stable');
 
   const inTurn = limiter(Math.max(2, Math.floor(availableParallelism() / 2)));
-  const launch = (stage: string, target: string, userData = 'u', trusted = true, api = '', trust = true) => inTurn(async () => {
+  const launch = (stage: string, target: string, userData = 'u', trusted = true, api = '', trust = true, fetchUrl = fixture.remote) => inTurn(async () => {
     const port = await freePort();
     const stopEmulation = emulateFocus(port);
     await runTests({
@@ -156,14 +185,14 @@ async function main(): Promise<void> {
       // Without workspace trust, VS Code treats every window as trusted.
       enableWorkspaceTrust: !trusted,
       extensionTestsEnv: {
-        PR_REVIEWER_STAGE: stage,
-        PR_REVIEWER_RESULT: resultFile,
-        PR_REVIEWER_DEBUG_PORT: String(port),
+        PR_NAVIGATOR_STAGE: stage,
+        PR_NAVIGATOR_RESULT: resultFile,
+        PR_NAVIGATOR_DEBUG_PORT: String(port),
         npm_config_offline: 'true',
         npm_config_cache: join(monorepo.root, 'npm-cache'),
-        PR_REVIEWER_TEST: JSON.stringify({
+        PR_NAVIGATOR_TEST: JSON.stringify({
           apiUrl: `http://127.0.0.1:${(server.address() as AddressInfo).port}${api}`,
-          fetchUrl: fixture.remote,
+          fetchUrl,
           trust,
         }),
       },
@@ -171,13 +200,14 @@ async function main(): Promise<void> {
     }).finally(stopEmulation);
   });
 
-  try {
-    const opened = await Promise.allSettled([launch('open', fixture.clone), launch('list', listClone, 'l')]);
-    for (const result of opened) if (result.status === 'rejected') throw result.reason;
+  const storeOf = (userData: string) => join(fixture.root, userData, 'User', 'globalStorage', extensionId, 'sessions');
+  /** The suites that continue with the review that the first one opened. */
+  const afterOpening = async () => {
+    await launch('open', fixture.clone);
     const workspaceFile = readFileSync(resultFile, 'utf8');
     await launch('inherited', workspaceFile, 'u', true, '', false);
     // The copies share one repository, so its files are checked out before.
-    const sessions = new SessionStore(join(fixture.root, 'u', 'User', 'globalStorage', extensionId, 'sessions'));
+    const sessions = new SessionStore(storeOf('u'));
     const entered = await sessions.enter((await sessions.fromWorkspaceFile(workspaceFile))!);
     await entered?.lease.release();
     const copyTo = (userData: string) => {
@@ -185,43 +215,67 @@ async function main(): Promise<void> {
       cpSync(join(fixture.root, 'u', 'User', 'globalStorage'), join(copied, 'User', 'globalStorage'), { recursive: true });
       return join(copied, relative(join(fixture.root, 'u'), workspaceFile));
     };
-    const dependencies = await new SessionStore(join(fixture.root, 'd', 'User', 'globalStorage', extensionId, 'sessions'))
-      .prepare(monorepoRequest(monorepo));
-    const overview = await new SessionStore(join(fixture.root, 'o', 'User', 'globalStorage', extensionId, 'sessions'))
-      .prepare(galleryRequest(gallery));
-    const updated = join(fixture.root, 'p', 'User', 'globalStorage', extensionId, 'sessions');
-    const { headSha, baseSha } = fixture;
-    const update = await new SessionStore(updated).prepare({
-      clonePath: fixture.clone, fetchUrl: fixture.remote,
-      pullRequest: {
-        owner: 'octo', repo: 'demo', number: 7, title: 'Modernize', author: 'someone', url: 'https://github.com/octo/demo/pull/7',
-        headSha, mergeBaseSha: baseSha,
-      },
-    });
-    const results = await Promise.allSettled([
-      launch('update', update.workspaceFile, 'p', true, '/updates').then(async () => {
-        // The suite ends by finishing the review, whose window then closed. Windows keeps the files of a window
-        // that is closing in use, so there the next window completes the removal.
-        for (let attempt = 0; process.platform === 'win32' && attempt < 20 && readdirSync(updated).length > 0; attempt++) {
-          await new SessionStore(updated).sweep();
-          await delay(500);
-        }
-        const left = readdirSync(updated);
-        if (left.length > 0) throw new Error(`Finishing the review left ${left.join(', ')}`);
-      }),
+    await all([
       launch('review', workspaceFile).then(() => launch('navigation', workspaceFile)),
       launch('restricted', copyTo('r'), 'r', false),
       launch('comments', copyTo('c'), 'c', false, '/reviews'),
-      launch('overview', overview.workspaceFile, 'o', false),
       launch('submit', copyTo('s'), 's', false, '/submit'),
-      launch('dependencies', dependencies.workspaceFile, 'd'),
     ]);
-    for (const result of results) if (result.status === 'rejected') throw result.reason;
+  };
+  const independent: Record<string, () => Promise<void>> = {
+    list: () => launch('list', listClone, 'l'),
+    dependencies: async () => {
+      const { workspaceFile } = await new SessionStore(storeOf('d')).prepare(monorepoRequest(monorepo));
+      await launch('dependencies', workspaceFile, 'd');
+    },
+    overview: async () => {
+      const { workspaceFile } = await new SessionStore(storeOf('o')).prepare(galleryRequest(gallery));
+      await launch('overview', workspaceFile, 'o', false);
+    },
+    conflicts: async () => {
+      const { workspaceFile } = await new SessionStore(storeOf('b')).prepare({
+        clonePath: conflicts.clone, fetchUrl: conflicts.remote,
+        pullRequest: {
+          owner: 'octo', repo: 'boat', number: 11, title: 'Paddle', author: 'someone', url: 'https://github.com/octo/boat/pull/11',
+          headSha: conflicts.headSha, mergeBaseSha: conflicts.baseSha,
+        },
+      });
+      await launch('conflicts', workspaceFile, 'b', false, '/conflicts', true, conflicts.remote);
+    },
+    update: async () => {
+      const updated = storeOf('p');
+      const { workspaceFile } = await new SessionStore(updated).prepare({
+        clonePath: fixture.clone, fetchUrl: fixture.remote,
+        pullRequest: {
+          owner: 'octo', repo: 'demo', number: 7, title: 'Modernize', author: 'someone', url: 'https://github.com/octo/demo/pull/7',
+          headSha: fixture.headSha, mergeBaseSha: fixture.baseSha,
+        },
+      });
+      await launch('update', workspaceFile, 'p', true, '/updates');
+      // The suite ends by finishing the review, whose window then closed. Windows keeps the files of a window
+      // that is closing in use, so there the next window completes the removal.
+      for (let attempt = 0; process.platform === 'win32' && attempt < 20 && readdirSync(updated).length > 0; attempt++) {
+        await new SessionStore(updated).sweep();
+        await delay(500);
+      }
+      const left = readdirSync(updated);
+      if (left.length > 0) throw new Error(`Finishing the review left ${left.join(', ')}`);
+    },
+  };
+
+  // Every suite, or the ones named on the command line. `open` brings the ones that depend on it.
+  const suites: Record<string, () => Promise<void>> = { open: afterOpening, ...independent };
+  const names = process.argv.slice(2);
+  const unknown = names.filter((name) => !Object.hasOwn(suites, name));
+  try {
+    if (unknown.length > 0) throw new Error(`Unknown suite ${unknown.join(', ')}. There are: ${Object.keys(suites).join(', ')}`);
+    await all((names.length > 0 ? names : Object.keys(suites)).map((name) => suites[name]!()));
   } finally {
     server.close();
     removeFixture(fixture);
     removeFixture(monorepo);
     removeFixture(gallery);
+    removeFixture(conflicts);
   }
 }
 

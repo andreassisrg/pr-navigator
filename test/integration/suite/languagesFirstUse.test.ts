@@ -4,7 +4,7 @@ import { otherProjects } from '../../languages/otherProjects';
 import { projects, type Project } from '../../languages/projects';
 import { until } from '../window';
 
-const language = process.env['PR_REVIEWER_LANGUAGE'] ?? '';
+const language = process.env['PR_NAVIGATOR_LANGUAGE'] ?? '';
 const project = ({ ...projects, ...otherProjects } as Record<string, Project>)[language]!;
 const patience = 540_000;
 

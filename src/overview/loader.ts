@@ -1,15 +1,21 @@
 import type { Check } from '../github/checks';
 import { GitHubError, type PullRequestDetails } from '../github/client';
+import type { MergeInfo } from '../github/merge';
 
 export interface OverviewSource {
   details(): Promise<PullRequestDetails>;
   checks(): Promise<Check[]>;
+  merge(): Promise<MergeInfo>;
 }
 
-/** Keeps the last good answers, and follows checks that are still running while someone is looking. */
+/** How long an answer is good for when someone comes back to the window. */
+const fresh = 2 * 60_000;
+
+/** Keeps the last good answers, and follows what is still running while someone is looking. */
 export class OverviewLoader {
   details?: PullRequestDetails;
   checks?: Check[];
+  merge?: MergeInfo;
   /** Why the latest request failed. */
   error?: unknown;
   private visible = false;
@@ -25,13 +31,13 @@ export class OverviewLoader {
 
   setVisible(visible: boolean): void {
     this.visible = visible;
-    if (visible && this.lastRequest === 0) void this.refresh();
+    if (visible && (this.lastRequest === 0 || (this.error === undefined && Date.now() - this.lastRequest > fresh))) void this.refresh();
     else this.schedule();
   }
 
   refresh(): Promise<void> {
     this.refreshing ??= (this.polling ?? Promise.resolve())
-      .then(() => this.load([this.loadDetails(), this.loadChecks()]))
+      .then(() => this.load([this.loadDetails(), this.loadChecks(), this.loadMerge()]))
       .finally(() => { this.refreshing = undefined; });
     return this.refreshing;
   }
@@ -43,7 +49,7 @@ export class OverviewLoader {
 
   private poll(): void {
     if (this.refreshing || this.polling) return;
-    const requests = this.detailsLoaded ? [this.loadChecks()] : [this.loadDetails(), this.loadChecks()];
+    const requests = [this.loadChecks(), this.loadMerge(), ...(this.detailsLoaded ? [] : [this.loadDetails()])];
     this.polling = this.load(requests).finally(() => { this.polling = undefined; });
   }
 
@@ -55,6 +61,10 @@ export class OverviewLoader {
 
   private async loadChecks(): Promise<void> {
     this.checks = await this.source.checks();
+  }
+
+  private async loadMerge(): Promise<void> {
+    this.merge = await this.source.merge();
   }
 
   private async load(requests: Promise<void>[]): Promise<void> {
@@ -69,7 +79,7 @@ export class OverviewLoader {
 
   private schedule(): void {
     clearTimeout(this.timer);
-    const running = this.checks?.some(({ state }) => state === 'pending');
+    const running = this.merge?.status === 'checking' || this.checks?.some(({ state }) => state === 'pending');
     // Asking again only helps with problems that go away on their own.
     const hopeless = this.error !== undefined && !(this.error instanceof GitHubError && ['offline', 'server'].includes(this.error.kind));
     if (!this.visible || this.disposed || !running || hopeless) return;

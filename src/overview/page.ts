@@ -1,3 +1,8 @@
+import type { Check, CheckState } from '../github/checks';
+import type { PullRequestState } from '../github/client';
+import { plainText } from '../plainText';
+import { describeChecks, stateLabels } from './summary';
+
 /** The address when it is a plain https one, which is all that a link from GitHub may open. */
 export function httpsUrl(text: string | undefined): string | undefined {
   if (!text || !URL.canParse(text)) return undefined;
@@ -70,24 +75,76 @@ const style = `
   blockquote { margin-inline: 0; padding-inline-start: 12px; border-inline-start: 4px solid var(--vscode-textBlockQuote-border); }
   table { border-collapse: collapse; }
   th, td { padding: 4px 10px; border: 1px solid var(--vscode-widget-border, currentColor); }
-  .empty { color: var(--vscode-descriptionForeground); }
+  .quiet { color: var(--vscode-descriptionForeground); }
+  header { margin-bottom: 24px; padding-bottom: 8px; border-bottom: 1px solid var(--vscode-widget-border, transparent); }
+  header h1 { border: 0; margin-bottom: 8px; }
+  header p { margin: 8px 0; }
+  .state { display: inline-block; padding: 1px 10px; border: 1px solid currentColor; border-radius: 12px; font-weight: 600; margin-right: 6px; }
+  .open, .success { color: var(--vscode-charts-green); }
+  .closed, .failure { color: var(--vscode-charts-red); }
+  .merged { color: var(--vscode-charts-purple); }
+  .pending { color: var(--vscode-charts-yellow); }
+  .checks { margin-top: 24px; padding-top: 12px; border-top: 1px solid var(--vscode-widget-border, transparent); }
+  .checks summary { cursor: pointer; font-weight: 600; }
+  .checks ul { padding: 0; list-style: none; }
 `;
 
-/** A page that can run nothing and reach nothing but GitHub's image servers. `title` is plain text. */
-export function descriptionPage(title: string, html: string, nonce: string): string {
-  const heading = escapeText(title.replaceAll('&', '&amp;'));
+export interface PullRequestPage {
+  /** This and the other names are plain text. */
+  title: string;
+  url: string;
+  state: PullRequestState;
+  author: string;
+  base: string;
+  head: string;
+  merge?: string;
+  checks: readonly Check[];
+  checksState: CheckState | 'none';
+  /** Rendered by GitHub. Untrusted. */
+  descriptionHtml: string;
+}
+
+const marks: Record<CheckState, string> = { failure: '&#10007;', pending: '&#9679;', neutral: '&#8211;', success: '&#10003;' };
+const stateNames: Record<CheckState, string> = { failure: 'Failed', pending: 'Pending', neutral: 'Neutral', success: 'Passed' };
+
+/** A page that can run nothing and reach nothing but GitHub's image servers. */
+export function pullRequestPage(page: PullRequestPage, nonce: string): string {
+  const { title, url, state, author, base, head, merge, checks, checksState, descriptionHtml } = page;
   const csp = `default-src 'none'; img-src https://*.githubusercontent.com; style-src 'nonce-${nonce}'; form-action 'none'; base-uri 'none'`;
+  const description = descriptionHtml.trim() ? sanitizeHtml(descriptionHtml) : '<p class="quiet">No description provided.</p>';
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="${csp}">
-<title>${heading}</title>
+<title>${plain(title)}</title>
 <style nonce="${nonce}">${style}</style>
 </head>
 <body>
-<h1>${heading}</h1>
-${html.trim() ? sanitizeHtml(html) : '<p class="empty">No description provided.</p>'}
+<header>
+<h1>${plain(title)}</h1>
+<p><span class="state ${state}">${stateLabels[state]}</span> <strong>${plain(author)}</strong> &middot; <code>${plain(base)}</code> &larr; <code>${plain(head)}</code></p>
+${merge ? `<p class="quiet">${plain(merge)}.</p>` : ''}
+<p>${link(url, 'Open on GitHub')}</p>
+</header>
+<main>
+${description}
+</main>
+${checks.length > 0 ? `<details class="checks"${checksState === 'failure' ? ' open' : ''}><summary>Checks: ${plain(describeChecks(checks)?.detail ?? '')}</summary>
+<ul>${checks.map(checkRow).join('')}</ul></details>` : ''}
 </body>
 </html>`;
+}
+
+function checkRow({ name, state, detail, url }: Check): string {
+  return `<li><span class="${state}" role="img" aria-label="${stateNames[state]}">${marks[state]}</span> ${link(url, name)} <span class="quiet">${plain(detail)}</span></li>`;
+}
+
+function link(url: string | undefined, text: string): string {
+  const safe = httpsUrl(url);
+  return safe ? `<a href="${escapeQuotes(safe.replaceAll('&', '&amp;'))}">${plain(text)}</a>` : plain(text);
+}
+
+function plain(text: string): string {
+  return escapeText(plainText(text).replaceAll('&', '&amp;'));
 }

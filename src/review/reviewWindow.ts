@@ -1,23 +1,28 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import * as vscode from 'vscode';
-import { Conversation, type ReviewApi } from '../comments/conversation';
+import { Conversation } from '../comments/conversation';
 import { ReviewComments } from '../comments/reviewComments';
 import { DependencySetup } from '../dependencies/dependencySetup';
 import { printable } from '../dependencies/paths';
+import { Conflicts } from '../conflicts/conflicts';
 import type { Environment } from '../environment';
+import type { GitHubClient } from '../github/client';
 import { Navigator } from '../navigation/navigator';
 import { ChangedFilesView } from '../overview/changedFilesView';
 import { registerLinks } from '../overview/links';
 import { notify } from '../notify';
 import { Overview } from '../overview/overview';
+import { Viewed } from '../overview/viewed';
 import { SubmitReview } from '../submit/submitReview';
+import { describeError } from '../treeMessages';
 import { DiffView } from './diffView';
 import { FinishReview } from './finishReview';
 import type { Lease } from './lease';
-import { ReviewUpdates, type PullRequestSource } from './reviewUpdates';
+import { ReviewUpdates } from './reviewUpdates';
 import type { ReviewSession, SessionStore } from './session';
 import { settingsLoaded } from './settingsLoaded';
+import type { Windows } from './windows';
 
 export interface ReviewWindow {
   dependencies: DependencySetup;
@@ -28,12 +33,14 @@ export interface ReviewWindow {
   submit: SubmitReview;
   updates: ReviewUpdates;
   finish: FinishReview;
+  conflicts: Conflicts;
+  windows: Windows;
 }
 
-/** Runs in the dedicated window, where both versions of the pull request are open. */
+/** Runs in a window that shows a review, where both versions of the pull request are open. */
 export async function startReviewWindow(
   context: vscode.ExtensionContext, session: ReviewSession, store: SessionStore, lease: Lease,
-  environment: Environment, client: ReviewApi & PullRequestSource,
+  environment: Environment, client: GitHubClient, windows: Windows,
   log: vscode.LogOutputChannel, report: (error: unknown, retry?: () => void) => void,
 ): Promise<ReviewWindow> {
   await settingsLoaded(session);
@@ -47,34 +54,46 @@ export async function startReviewWindow(
   const submit = new SubmitReview(session.pullRequest, conversation, comments, report);
   context.subscriptions.push(submit.register());
   context.subscriptions.push(view.register(), new Navigator(view, session).register());
-  const changedFiles = new ChangedFilesView(session.files, view);
+  const viewed = new Viewed(session, client);
+  const loadViewed = async () => {
+    viewed.forget();
+    // Opening a review never prompts for an account by itself.
+    if (await environment.findToken()) await viewed.load().catch((error: unknown) => log.warn(`Loading the viewed files: ${describeError(error)}`));
+    changedFiles.viewedChanged();
+  };
+  const changedFiles = new ChangedFilesView(session.pullRequest.number, session.files, view, viewed, report);
   const overview = new Overview(session, environment, log);
   context.subscriptions.push(registerLinks(), changedFiles.register(), overview.register());
   const restored = vscode.window.tabGroups.all.some((group) => group.tabs.length > 0);
   if (!restored) {
-    await vscode.commands.executeCommand('workbench.view.extension.prReviewer');
+    await vscode.commands.executeCommand('workbench.view.extension.prNavigator');
     await changedFiles.open(changedFiles.first);
   }
   const dependencies = new DependencySetup(session, context.workspaceState, log);
   context.subscriptions.push(dependencies.register());
   const updates = new ReviewUpdates({ session, store, environment, client, conversation, comments, dependencies, view, log, report });
-  const finish = new FinishReview(session, store, lease, environment, conversation, comments, submit);
+  const conflicts = new Conflicts(session, environment, client, overview, updates, report);
+  const finish = new FinishReview(session, store, lease, windows, conversation, comments, submit, conflicts);
   context.subscriptions.push(
     updates.onDidUpdate(() => {
       changedFiles.update(session.files);
+      void loadViewed();
       warnAboutNames(session);
       void overview.refresh();
     }),
     updates.register(),
     finish.register(),
+    environment.onDidChangeSession(() => void loadViewed()),
+    await conflicts.register(),
   );
+  void loadViewed();
   void loadComments(environment, comments);
   if (!vscode.workspace.isTrusted) void explainTrust(session);
   warnAboutNames(session);
   if (existsSync(join(session.headPath, '.gitmodules'))) {
     void notify.info('This repository uses git submodules. Their contents are not part of the review.');
   }
-  return { dependencies, changedFiles, overview, conversation, comments, submit, updates, finish };
+  return { dependencies, changedFiles, overview, conversation, comments, submit, updates, finish, conflicts, windows };
 }
 
 function warnAboutNames({ ambiguous }: ReviewSession): void {

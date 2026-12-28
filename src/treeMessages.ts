@@ -2,6 +2,8 @@ import * as vscode from 'vscode';
 import { GitHubError, type GitHubErrorKind } from './github/client';
 import { redact } from './redact';
 
+export { plainText } from './plainText';
+
 export interface MessageNode {
   kind: 'message';
   label: string;
@@ -37,7 +39,7 @@ export function errorMessages(error: unknown, fallback: string, retryCommand: st
     { kind: 'message', label: kind ? errorLabels[kind] : fallback, detail: describeError(error), icon: 'warning' },
   ];
   if (kind === 'unauthorized' || kind === 'sso') {
-    nodes.push({ kind: 'message', label: 'Sign In Again', icon: 'sign-in', command: 'prReviewer.signIn' });
+    nodes.push({ kind: 'message', label: 'Sign In Again', icon: 'sign-in', command: 'prNavigator.signIn' });
   }
   nodes.push({ kind: 'message', label: 'Try Again', icon: 'refresh', command: retryCommand });
   return nodes;
@@ -47,7 +49,7 @@ export function describeError(error: unknown): string {
   return redact(error instanceof Error ? error.message : String(error));
 }
 
-/** Drops control and text-direction characters, which could make a title read as something else. */
-export function plainText(text: string): string {
-  return text.replace(/[\p{Cc}\p{Bidi_Control}]+/gu, ' ');
+/** Labels of quick picks and the status bar turn $(name) into an icon. */
+export function withoutIcons(text: string): string {
+  return text.replaceAll('$(', '$\u200b(');
 }

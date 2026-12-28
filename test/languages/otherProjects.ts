@@ -125,6 +125,58 @@ export const otherProjects = {
   cpp: cpp({ extensions: ['ms-vscode.cpptools'] }),
   'c-clangd': c(clangd),
   'cpp-clangd': cpp(clangd),
+  'objective-c': sample({
+    ...clangd,
+    files: (Name) => ({
+      'main.m': `#import "${Name}Greeter.h"\n#import "shared.h"\n\nint main(void) {\n  ${Name}Greeter *greeter = [${Name}Greeter create];\n  return [greeter greet][0] + helper();\n}\n`,
+      'Greeter.h': '@protocol Greeter\n- (const char *)greet;\n@end\n',
+      [`${Name}Greeter.h`]: `#import "Greeter.h"\n\n// ${text(Name)}\n__attribute__((objc_root_class))\n@interface ${Name}Greeter <Greeter>\n+ (${Name}Greeter *)create;\n- (const char *)greet;\n@end\n`,
+      'shared.h': 'static inline int helper(void) {\n  return 1;\n}\n',
+    }),
+    main: 'main.m', shared: 'shared.h',
+    path: (Name) => `${Name}Greeter.h`, created: (Name) => `${Name}Greeter *greeter`, type: (Name) => `@interface ${Name}Greeter`,
+  }),
+  ada: sample({
+    extensions: ['AdaCore.ada'],
+    files: (Name, name) => ({
+      'demo.gpr': 'project Demo is\n   for Source_Dirs use ("src");\n   for Object_Dir use "obj";\n   for Main use ("main.adb");\nend Demo;\n',
+      'src/main.adb': `with ${Name};\nwith Shared;\n\nprocedure Main is\n   Greeting : constant String := ${Name}.${Name}_Greet;\n   Number   : constant Integer := Shared.Helper;\nbegin\n   null;\nend Main;\n`,
+      [`src/${name}.ads`]: `package ${Name} is\n   function ${Name}_Greet return String is ("${text(Name)}");\nend ${Name};\n`,
+      'src/shared.ads': 'package Shared is\n   function Helper return Integer is (1);\nend Shared;\n',
+    }),
+    main: 'src/main.adb', shared: 'src/shared.ads', helper: 'Helper',
+    path: (_, name) => `src/${name}.ads`, created: (Name) => `${Name}_Greet`, type: (Name) => `function ${Name}_Greet`,
+  }),
+  html: sample({
+    extensions: ['pucelle.vscode-css-navigation'],
+    files: (_, name) => ({
+      'index.html': `<!doctype html>\n<link rel="stylesheet" href="${name}.css">\n<link rel="stylesheet" href="shared.css">\n<p class="${name}-greeting">Hello</p>\n<p class="helper">1</p>\n`,
+      [`${name}.css`]: `/* ${text(name)} */\n.${name}-greeting {\n  color: green;\n}\n`,
+      'shared.css': '.helper {\n  color: red;\n}\n',
+    }),
+    main: 'index.html', shared: 'shared.css', helper: 'helper',
+    path: (_, name) => `${name}.css`, created: (_, name) => `${name}-greeting`, type: (_, name) => `.${name}-greeting`,
+  }),
+  css: sample({
+    extensions: ['pucelle.vscode-css-navigation'],
+    files: (_, name) => ({
+      'main.css': `@import "${name}.css";\n@import "shared.css";\n\np {\n  color: var(--${name}-color);\n  margin: var(--helper);\n}\n`,
+      [`${name}.css`]: `/* ${text(name)} */\n:root {\n  --${name}-color: green;\n}\n`,
+      'shared.css': ':root {\n  --helper: 1px;\n}\n',
+    }),
+    main: 'main.css', shared: 'shared.css', helper: '--helper',
+    path: (_, name) => `${name}.css`, created: (_, name) => `--${name}-color`, type: (_, name) => `--${name}-color`,
+  }),
+  sql: sample({
+    extensions: ['nickeolofsson.sqllens-vscode'],
+    files: (_, name) => ({
+      'main.sql': `SELECT greeting FROM ${name}_greetings;\nSELECT number FROM helper;\n`,
+      [`${name}.sql`]: `-- ${text(name)}\nCREATE TABLE ${name}_greetings (greeting VARCHAR(100));\n`,
+      'shared.sql': 'CREATE TABLE helper (number INTEGER);\n',
+    }),
+    main: 'main.sql', shared: 'shared.sql', helper: 'helper',
+    path: (_, name) => `${name}.sql`, created: (_, name) => `${name}_greetings`, type: (_, name) => `CREATE TABLE ${name}_greetings`,
+  }),
   csharp: sample({
     extensions: ['ms-dotnettools.csharp'], needs: ['dotnet'],
     files: (Name) => ({

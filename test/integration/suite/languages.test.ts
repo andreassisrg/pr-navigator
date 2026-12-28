@@ -7,7 +7,7 @@ import { expectView, openAt, pause, uri, view } from '../view';
 import { until } from '../window';
 import { extensionId } from '../../extensionId';
 
-const language = process.env['PR_REVIEWER_LANGUAGE'] ?? '';
+const language = process.env['PR_NAVIGATOR_LANGUAGE'] ?? '';
 const project = ({ ...projects, ...otherProjects } as Record<string, Project>)[language]!;
 const helper = project.helper ?? 'helper()';
 /** What the declaration of the helper and its calls have in common. */

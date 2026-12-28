@@ -32,7 +32,7 @@ type Report = (error: unknown, retry?: () => void) => void;
 
 /** Shows the review threads in the diffs with VS Code's own comment widgets, and sends what is written there. */
 export class ReviewComments {
-  private readonly controller = vscode.comments.createCommentController('prReviewer.comments', 'Pull Request Review');
+  private readonly controller = vscode.comments.createCommentController('prNavigator.comments', 'Pull Request Review');
   private readonly typed = new TypedText();
   /** By id on GitHub. */
   readonly threads = new Map<string, vscode.CommentThread>();
@@ -62,7 +62,7 @@ export class ReviewComments {
 
   register(): vscode.Disposable {
     type Input = vscode.CommentReply | UnsentComment;
-    const command = (name: string, run: (input: never) => unknown) => vscode.commands.registerCommand(`prReviewer.${name}`, run);
+    const command = (name: string, run: (input: never) => unknown) => vscode.commands.registerCommand(`prNavigator.${name}`, run);
     return vscode.Disposable.from(
       this.controller,
       this.conversation.onDidChange(() => this.render()),
@@ -292,7 +292,7 @@ export class ReviewComments {
   }
 
   private render(): void {
-    void vscode.commands.executeCommand('setContext', 'prReviewer.pendingReview', this.conversation.pending !== undefined);
+    void vscode.commands.executeCommand('setContext', 'prNavigator.pendingReview', this.conversation.pending !== undefined);
     const listed = new Set(this.conversation.threads.map(({ id }) => id));
     for (const [id, shown] of this.threads) {
       if (listed.has(id) || this.unsent.has(shown)) continue;

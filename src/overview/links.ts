@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
-import { httpsUrl } from './description';
+import { httpsUrl } from './page';
 
-const openLinkCommand = 'prReviewer.openLink';
+const openLinkCommand = 'prNavigator.openLink';
 
 /** Opens a link in the browser. VS Code still asks before going to a site the user has not trusted. */
 export function openLinkCommandFor(url: string | undefined): vscode.Command | undefined {

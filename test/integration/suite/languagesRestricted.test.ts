@@ -18,7 +18,7 @@ describe('language extensions before the window is trusted', () => {
     for (const side of ['head', 'base'] as const) {
       for (const path of [buildMarker, 'target', 'core/bin', 'core/build']) assert.equal(existsSync(uri(side, path).fsPath), false, `${side} ${path}`);
     }
-    const caches = process.env['PR_REVIEWER_CACHES'] ?? '';
+    const caches = process.env['PR_NAVIGATOR_CACHES'] ?? '';
     for (const cache of ['maven', 'gradle']) assert.equal(existsSync(join(caches, cache)), false, cache);
     assert.equal(vscode.extensions.getExtension('golang.go'), undefined);
     assert.equal(vscode.extensions.getExtension('ms-python.python'), undefined);

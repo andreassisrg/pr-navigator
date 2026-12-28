@@ -7,7 +7,7 @@ export async function run(): Promise<void> {
   const mocha = new Mocha({ ui: 'bdd', timeout: 30_000, color: true });
   const suites = join(__dirname, 'suite');
   for (const file of readdirSync(suites)) {
-    if (file === `${process.env['PR_REVIEWER_STAGE']}.test.js`) mocha.addFile(join(suites, file));
+    if (file === `${process.env['PR_NAVIGATOR_STAGE']}.test.js`) mocha.addFile(join(suites, file));
   }
   await new Promise<void>((resolve, reject) => {
     const runner = mocha.run((failures) => (failures ? reject(new Error(`${failures} tests failed`)) : resolve()));

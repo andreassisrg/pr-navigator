@@ -38,7 +38,7 @@ describe('the review window', () => {
         const active = vscode.window.tabGroups.activeTabGroup.activeTab?.input;
         return active instanceof vscode.TabInputTextDiff && active.modified.path.endsWith('generated.ts') ? active : undefined;
       });
-      assert.equal(input.original.scheme, 'pr-reviewer-empty');
+      assert.equal(input.original.scheme, 'pr-navigator-empty');
     } finally {
       rmSync(file.fsPath);
     }
@@ -53,7 +53,7 @@ describe('the review window', () => {
         const active = vscode.window.tabGroups.activeTabGroup.activeTab?.input;
         return active instanceof vscode.TabInputTextDiff && active.original.path.endsWith('shared.ts') ? active : undefined;
       });
-      assert.equal(input.modified.scheme, 'pr-reviewer-committed');
+      assert.equal(input.modified.scheme, 'pr-navigator-committed');
     } finally {
       renameSync(`${file}.away`, file);
       await vscode.commands.executeCommand('workbench.action.closeAllEditors');

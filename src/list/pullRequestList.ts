@@ -104,7 +104,7 @@ export class PullRequestList implements vscode.TreeDataProvider<ListNode> {
     item.description = draft ? `Draft · ${author}` : author;
     item.tooltip = plainText(`#${number} ${title}`) + `\n${draft ? 'Draft by' : 'By'} ${author}`;
     item.iconPath = new vscode.ThemeIcon(draft ? 'git-pull-request-draft' : 'git-pull-request');
-    item.command = { command: 'prReviewer.openPullRequest', title: 'Open for Review', arguments: [number, node.repository] };
+    item.command = { command: 'prNavigator.openPullRequest', title: 'Open for Review', arguments: [number, node.repository] };
     return item;
   }
 
@@ -113,7 +113,7 @@ export class PullRequestList implements vscode.TreeDataProvider<ListNode> {
     if (token !== this.token) this.loader.clear();
     this.token = token;
     this.state = repositories.length === 0 ? 'noRepository' : token ? 'ready' : 'signedOut';
-    await vscode.commands.executeCommand('setContext', 'prReviewer.listState', this.state);
+    await vscode.commands.executeCommand('setContext', 'prNavigator.listState', this.state);
     const [first, ...others] = repositories;
     if (!first || !token) return [];
     return others.length > 0 ? repositories.map((repository) => ({ kind: 'repository', repository })) : this.contents(first);
@@ -121,7 +121,7 @@ export class PullRequestList implements vscode.TreeDataProvider<ListNode> {
 
   private async contents(repository: LocalRepository): Promise<ListNode[]> {
     const { groups, error } = await this.loader.get(repository);
-    const nodes: ListNode[] = error === undefined ? [] : errorMessages(error, 'Could not load pull requests', 'prReviewer.refreshPullRequests');
+    const nodes: ListNode[] = error === undefined ? [] : errorMessages(error, 'Could not load pull requests', 'prNavigator.refreshPullRequests');
     if (groups) {
       for (const group of ['review', 'mine', 'all'] as const) nodes.push({ kind: 'group', repository, group, pullRequests: groups[group] });
     }
@@ -132,9 +132,9 @@ export class PullRequestList implements vscode.TreeDataProvider<ListNode> {
 export function registerPullRequestList(environment: Environment, log: vscode.LogOutputChannel): { list: PullRequestList; disposable: vscode.Disposable } {
   const list = new PullRequestList(environment, log);
   const disposable = vscode.Disposable.from(
-    vscode.window.registerTreeDataProvider('prReviewer.pullRequests', list),
-    vscode.commands.registerCommand('prReviewer.refreshPullRequests', () => list.refresh()),
-    vscode.commands.registerCommand('prReviewer.signIn', () => list.signIn()),
+    vscode.window.registerTreeDataProvider('prNavigator.pullRequests', list),
+    vscode.commands.registerCommand('prNavigator.refreshPullRequests', () => list.refresh()),
+    vscode.commands.registerCommand('prNavigator.signIn', () => list.signIn()),
     environment.onDidChangeSession(() => void list.sessionChanged()),
     vscode.workspace.onDidChangeWorkspaceFolders(() => list.refresh()),
   );

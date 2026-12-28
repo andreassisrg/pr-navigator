@@ -8,7 +8,7 @@ interface Target { type: string; url: string; webSocketDebuggerUrl: string }
  * webview goes away before it answers, as a form does right after it is submitted.
  */
 export async function inWebview<T>(script: string): Promise<T | undefined> {
-  const port = process.env['PR_REVIEWER_DEBUG_PORT'];
+  const port = process.env['PR_NAVIGATOR_DEBUG_PORT'];
   const target = await until('the webview', async () => {
     const targets = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()) as Target[];
     return targets.find(({ type, url }) => type === 'iframe' && url.startsWith('vscode-webview://'));

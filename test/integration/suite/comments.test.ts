@@ -17,11 +17,11 @@ describe('review comments, in a window that is not trusted', () => {
     const extension = vscode.extensions.getExtension<{ conversation: Conversation; comments: ReviewComments }>(extensionId);
     assert.ok(extension);
     ({ conversation, comments } = await extension.activate());
-    await vscode.commands.executeCommand('prReviewer.refreshComments');
+    await vscode.commands.executeCommand('prNavigator.refreshComments');
   });
 
   const github = async (mode = '') => {
-    const { apiUrl } = JSON.parse(process.env['PR_REVIEWER_TEST'] ?? '') as { apiUrl: string };
+    const { apiUrl } = JSON.parse(process.env['PR_NAVIGATOR_TEST'] ?? '') as { apiUrl: string };
     return (await (await fetch(`${apiUrl}/test/${mode}`)).json()) as Stored;
   };
   const text = ({ body }: vscode.Comment) => (typeof body === 'string' ? body : body.value);
@@ -62,7 +62,7 @@ describe('review comments, in a window that is not trusted', () => {
     const outdated = shown('[run](command:evil) <img src=x>');
     assert.deepEqual(place(outdated), ['PR #7/src/main.ts', undefined]);
     assert.equal(outdated.label, 'Outdated');
-    assert.deepEqual(place(shown('No longer changed')), ['pr-reviewer-empty:/head/src/gone.ts', undefined]);
+    assert.deepEqual(place(shown('No longer changed')), ['pr-navigator-empty:/head/src/gone.ts', undefined]);
     assert.equal(shown('Done').label, 'Resolved by someone');
     assert.equal(shown('Done').state, vscode.CommentThreadState.Resolved);
   });
@@ -89,34 +89,34 @@ describe('review comments, in a window that is not trusted', () => {
 
   it('starts a review with a reply, and adds another draft to it', async () => {
     const thread = shown('On the **base** side');
-    await vscode.commands.executeCommand('prReviewer.startReview', { thread, text: 'First draft' });
+    await vscode.commands.executeCommand('prNavigator.startReview', { thread, text: 'First draft' });
     assert.equal(conversation.pending?.draftCount, 1);
-    await vscode.commands.executeCommand('prReviewer.addToReview', { thread, text: 'Reply' });
+    await vscode.commands.executeCommand('prNavigator.addToReview', { thread, text: 'Reply' });
     assert.deepEqual(thread.comments.map(text), ['On the **base** side', 'First draft', 'Reply']);
     assert.equal(thread.comments[2]?.label, 'Pending');
     assert.equal(conversation.pending?.draftCount, 2);
     await github('submitted');
-    await vscode.commands.executeCommand('prReviewer.refreshComments');
+    await vscode.commands.executeCommand('prNavigator.refreshComments');
     assert.equal(conversation.pending, undefined);
   });
 
   it('keeps the typed text when sending fails, and sends it again once', async () => {
     const thread = shown('On the **base** side');
     await github('refuse');
-    await vscode.commands.executeCommand('prReviewer.addComment', { thread, text: 'Precious' });
+    await vscode.commands.executeCommand('prNavigator.addComment', { thread, text: 'Precious' });
     const [unsent] = thread.comments.slice(-1);
     assert.ok(unsent);
     assert.deepEqual([text(unsent), unsent.mode, unsent.contextValue], ['Precious', vscode.CommentMode.Editing, 'unsent']);
     assert.equal(await count('Precious'), 0);
 
-    await vscode.commands.executeCommand('prReviewer.refreshComments');
+    await vscode.commands.executeCommand('prNavigator.refreshComments');
     assert.equal(thread.comments.at(-1), unsent, 'a refresh keeps it');
 
     await github('refuse');
-    await vscode.commands.executeCommand('prReviewer.addComment', unsent);
+    await vscode.commands.executeCommand('prNavigator.addComment', unsent);
     const again = thread.comments.at(-1);
     assert.ok(again && again !== unsent);
-    await vscode.commands.executeCommand('prReviewer.addComment', again);
+    await vscode.commands.executeCommand('prNavigator.addComment', again);
     assert.equal(await count('Precious'), 1);
     assert.equal(thread.comments.filter((comment) => text(comment) === 'Precious').length, 1);
     assert.equal(thread.comments.at(-1)?.contextValue, undefined);
@@ -125,7 +125,7 @@ describe('review comments, in a window that is not trusted', () => {
   it('does not post twice when the answer was lost', async () => {
     const thread = shown('On the **base** side');
     await github('lose');
-    await vscode.commands.executeCommand('prReviewer.addComment', { thread, text: 'Once' });
+    await vscode.commands.executeCommand('prNavigator.addComment', { thread, text: 'Once' });
     assert.equal(await count('Once'), 1);
     assert.equal(thread.comments.filter((comment) => text(comment) === 'Once').length, 1);
     assert.equal(thread.comments.at(-1)?.contextValue, undefined);
@@ -133,30 +133,30 @@ describe('review comments, in a window that is not trusted', () => {
 
   it('resolves and unresolves', async () => {
     const thread = shown('On the **base** side');
-    await vscode.commands.executeCommand('prReviewer.resolveThread', thread);
+    await vscode.commands.executeCommand('prNavigator.resolveThread', thread);
     assert.deepEqual([thread.state, thread.label, thread.contextValue], [vscode.CommentThreadState.Resolved, 'Resolved by me', 'canUnresolve']);
-    await vscode.commands.executeCommand('prReviewer.unresolveThread', thread);
+    await vscode.commands.executeCommand('prNavigator.unresolveThread', thread);
     assert.deepEqual([thread.state, thread.label, thread.contextValue], [vscode.CommentThreadState.Unresolved, undefined, 'canResolve']);
   });
 
   it('reuses a pending review started on the website', async () => {
     await github('pending');
     const thread = shown('On the **base** side');
-    await vscode.commands.executeCommand('prReviewer.startReview', { thread, text: 'Into the existing one' });
+    await vscode.commands.executeCommand('prNavigator.startReview', { thread, text: 'Into the existing one' });
     assert.equal(conversation.pending?.id, 'site');
     assert.equal(await count('Into the existing one'), 1);
   });
 
   it('sends what is typed in the diff, after a failure too, starting a review pinned to the commit on screen', async () => {
     await github('submitted');
-    await vscode.commands.executeCommand('prReviewer.refreshComments');
+    await vscode.commands.executeCommand('prNavigator.refreshComments');
     await focus('Base', 2);
     await github('refuse');
     await write('Typed on the base side');
     const unsent = await until('the text that was not sent', () => comments.notSent()[0], 10_000);
     assert.deepEqual([text(unsent), unsent.mode], ['Typed on the base side', vscode.CommentMode.Editing]);
     assert.equal(await count('Typed on the base side'), 0);
-    await vscode.commands.executeCommand('prReviewer.startReview', unsent);
+    await vscode.commands.executeCommand('prNavigator.startReview', unsent);
     assert.equal(comments.notSent().length, 0);
     const thread = shown('Typed on the base side');
     assert.deepEqual(place(thread), ['Base/src/main.ts', [2, 2]]);

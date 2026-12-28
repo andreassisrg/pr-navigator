@@ -6,6 +6,7 @@ import { git } from '../git/git';
 import type { PullRequest } from '../github/client';
 import type { ChangedFile } from './changedFiles';
 import { checkOut, fetchVersions, readAmbiguousFiles, readChangedFiles, sessionGit, shaOf } from './checkout';
+import { joinAdaProjects } from './adaProject';
 import { reviewSettings } from './folderSettings';
 import { hold, isHeld, withLock, type Lease } from './lease';
 import type { Side } from './sideMap';
@@ -55,6 +56,8 @@ type StoredSession = Pick<ReviewSession, 'clonePath' | 'pullRequest' | 'files' |
 const sides = ['base', 'head'] as const;
 /** Present in a session while its versions are being replaced, and until they are checked out for the first time. */
 const updatingFile = 'updating';
+/** What the window showed before the review, to go back to. */
+const projectFile = 'project';
 /** Present once the user agreed to open the session in a trusted window. */
 const trustedFile = 'trusted';
 const finished = '.finished';
@@ -108,6 +111,19 @@ export class SessionStore {
     });
   }
 
+  async isOpen({ root }: ReviewSession): Promise<boolean> {
+    return isHeld(dirname(root), openPrefix(root));
+  }
+
+  /** Remembers the address of the folder or workspace that the review takes the place of. */
+  async rememberProject({ root }: ReviewSession, uri: string): Promise<void> {
+    await writeFile(join(root, projectFile), uri);
+  }
+
+  async projectOf({ root }: ReviewSession): Promise<string | undefined> {
+    return readFile(join(root, projectFile), 'utf8').catch(() => undefined);
+  }
+
   async isTrusted({ root }: ReviewSession): Promise<boolean> {
     return exists(join(root, trustedFile));
   }
@@ -141,6 +157,7 @@ export class SessionStore {
             if (unknown || shaOf(pullRequest, side) !== shaOf(current.pullRequest, side)) await checkOut(root, side, shaOf(pullRequest, side));
             signal?.throwIfAborted();
           }
+          await joinAdaProjects(root, run, pullRequest);
           await store(root, stored);
         } catch (error) {
           await restore(current).catch((problem: unknown) => { throw new RestoreError(error, problem); });
@@ -305,7 +322,7 @@ async function create(root: string, request: SessionRequest): Promise<ReviewSess
 
     const stored: StoredSession = { clonePath, pullRequest, files, ambiguous };
     const session = describeSession(root, stored);
-    await writeFile(session.workspaceFile, JSON.stringify(workspaceContents(pullRequest), null, 2));
+    await writeFile(session.workspaceFile, JSON.stringify(workspaceContents(pullRequest, basename(root), await joinAdaProjects(root, run, pullRequest)), null, 2));
     // Written last: a session without it is incomplete and gets rebuilt.
     await store(root, stored);
     return session;
@@ -316,7 +333,7 @@ async function create(root: string, request: SessionRequest): Promise<ReviewSess
 }
 
 /** Lets the review repository read the clone's objects instead of downloading them again. */
-async function borrowObjects(clonePath: string, repository: string, signal?: AbortSignal): Promise<void> {
+export async function borrowObjects(clonePath: string, repository: string, signal?: AbortSignal): Promise<void> {
   const inClone = async (...args: string[]) => (await git(args, { cwd: clonePath, signal })).trim();
   const common = resolve(clonePath, await inClone('rev-parse', '--git-common-dir'));
   // Shallow and partial clones lack objects git would assume are there.
@@ -327,13 +344,18 @@ async function borrowObjects(clonePath: string, repository: string, signal?: Abo
   await writeFile(join(repository, 'objects', 'info', 'alternates'), `${join(common, 'objects')}\n`);
 }
 
-function workspaceContents({ number }: PullRequest) {
+function workspaceContents({ number }: PullRequest, name: string, settings: Record<string, string>) {
   return {
     folders: [
       { path: 'head', name: `PR #${number}` },
       { path: 'base', name: 'Base' },
     ],
-    settings: reviewSettings,
+    // Only the files where conflicts are resolved can be edited, and saving them changes nothing else.
+    settings: {
+      ...settings, ...reviewSettings,
+      'editor.formatOnSave': false, 'files.trimTrailingWhitespace': false, 'files.insertFinalNewline': false, 'files.trimFinalNewlines': false,
+      'files.readonlyExclude': { [`**/${name}/merge/files/**`]: true },
+    },
   };
 }
 
