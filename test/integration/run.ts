@@ -1,4 +1,4 @@
-import { cpSync, readFileSync, readdirSync } from 'node:fs';
+import { cpSync, mkdirSync, readFileSync, readdirSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { availableParallelism } from 'node:os';
@@ -69,6 +69,11 @@ async function main(): Promise<void> {
   git(fixture.clone, 'remote', 'set-url', 'origin', 'https://github.com/octo/demo.git');
   const listClone = join(fixture.root, 'list');
   cpSync(fixture.clone, listClone, { recursive: true });
+  const projects = join(fixture.root, 'projects');
+  for (const name of ['demo', 'other', 'local']) cpSync(fixture.clone, join(projects, name), { recursive: true });
+  git(join(projects, 'other'), 'remote', 'set-url', 'origin', 'https://github.com/octo/other.git');
+  git(join(projects, 'local'), 'remote', 'remove', 'origin');
+  mkdirSync(join(projects, 'notes'));
   const listed = (number: number, title: string, login: string, extra: object = {}) =>
     ({ number, title, user: { login }, draft: false, requested_reviewers: [], base: { repo: { full_name: 'octo/demo' } }, ...extra });
   // The list suite picks the next answers with a request to /test/<mode>.
@@ -224,6 +229,7 @@ async function main(): Promise<void> {
   };
   const independent: Record<string, () => Promise<void>> = {
     list: () => launch('list', listClone, 'l'),
+    folder: () => launch('folder', projects, 'f'),
     dependencies: async () => {
       const { workspaceFile } = await new SessionStore(storeOf('d')).prepare(monorepoRequest(monorepo));
       await launch('dependencies', workspaceFile, 'd');

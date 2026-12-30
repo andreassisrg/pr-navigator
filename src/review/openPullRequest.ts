@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import type { Environment } from '../environment';
-import { findOpenRepositories } from '../git/openRepositories';
+import type { OpenRepositories } from '../git/openRepositories';
 import type { LocalRepository } from '../git/repositories';
 import type { GitHubClient } from '../github/client';
 import type { ReviewSession, SessionStore } from './session';
@@ -9,10 +9,10 @@ import type { Windows } from './windows';
 export type RepositoryChoice = Partial<LocalRepository>;
 
 export async function openPullRequest(
-  environment: Environment, client: GitHubClient, store: SessionStore, windows: Windows, requestedNumber?: number,
-  requestedRepository?: RepositoryChoice,
+  environment: Environment, client: GitHubClient, store: SessionStore, windows: Windows, open: OpenRepositories,
+  requestedNumber?: number, requestedRepository?: RepositoryChoice,
 ): Promise<ReviewSession | undefined> {
-  const repository = await chooseRepository(requestedRepository);
+  const repository = await chooseRepository(open, requestedRepository);
   if (!repository) return undefined;
   const number = requestedNumber ?? (await askForNumber(repository));
   if (number === undefined) return undefined;
@@ -36,10 +36,10 @@ export async function openPullRequest(
   return session;
 }
 
-async function chooseRepository(requested?: RepositoryChoice): Promise<LocalRepository | undefined> {
-  const repositories = await findOpenRepositories();
+async function chooseRepository(open: OpenRepositories, requested?: RepositoryChoice): Promise<LocalRepository | undefined> {
+  const repositories = await open.find();
   if (repositories.length === 0) {
-    throw new Error('Open a folder that contains a clone of a GitHub repository, then try again.');
+    throw new Error('Open a clone of a GitHub repository, or right-click one in the explorer to open it in PR Navigator, then try again.');
   }
   if (requested) {
     const match = repositories.find(({ owner, repo, clonePath }) =>

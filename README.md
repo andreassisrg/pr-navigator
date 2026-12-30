@@ -43,6 +43,9 @@ Then run **Extensions: Install from VSIX...** in VS Code and choose the `.vsix` 
 2. Open **PR Navigator** in the activity bar and choose **Sign In**. VS Code handles the GitHub sign-in.
 3. Pick a pull request. They are grouped into the ones waiting for your review, the ones you created and all that are open.
    **PR Navigator: Open Pull Request for Review...** opens one by its number, also when it is closed.
+   If you keep several clones in one folder, open that folder, right-click a clone in the explorer and choose
+   **Open in PR Navigator**. The list then shows its pull requests, and your folder stays open. The menu item follows the
+   display language of VS Code, and appears on clones up to three levels below the open folder.
 4. The review opens in the same window, in Restricted Mode. You can read and comment right away. When a terminal in use, a
    debugging session or unsaved files would be lost, the extension asks first and offers a new window.
 5. To navigate the code, trust the window with **Manage Workspace Trust**, if you trust the pull request. See

@@ -1,3 +1,5 @@
+import { readdir } from 'node:fs/promises';
+import { join } from 'node:path';
 import { parseGitHubRemote, type RepositoryId } from '../github/remote';
 import { git } from './git';
 
@@ -23,4 +25,17 @@ export async function findGitHubRepositories(folders: readonly string[]): Promis
     }
   }
   return [...found.values()];
+}
+
+/** How many levels below an open folder repositories are looked for. */
+export const searchDepth = 3;
+
+/** The repositories at or below a folder. Those inside of another repository are left out. */
+export async function findRepositoryFolders(folder: string, depth = searchDepth): Promise<string[]> {
+  const entries = await readdir(folder, { withFileTypes: true }).catch(() => []);
+  // A file in worktrees and submodules, a folder otherwise.
+  if (entries.some(({ name }) => name === '.git')) return [folder];
+  if (depth === 0) return [];
+  const inside = entries.filter((entry) => entry.isDirectory() && !entry.name.startsWith('.') && entry.name !== 'node_modules');
+  return (await Promise.all(inside.map(({ name }) => findRepositoryFolders(join(folder, name), depth - 1)))).flat();
 }

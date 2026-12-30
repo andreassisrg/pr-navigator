@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import { createEnvironment } from './environment';
+import { OpenRepositories } from './git/openRepositories';
 import { signInAgain } from './github/auth';
 import { GitHubClient, GitHubError } from './github/client';
 import { registerPullRequestList, type PullRequestList } from './list/pullRequestList';
@@ -23,6 +24,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
   const client = new GitHubClient(() => environment.getToken(), environment.apiUrl);
   const store = new SessionStore(vscode.Uri.joinPath(context.globalStorageUri, 'sessions').fsPath);
 
+  const repositories = new OpenRepositories(context.workspaceState);
   const windows = new Windows(environment, store, context.globalState);
 
   const report = (error: unknown, retry?: () => void) => {
@@ -35,7 +37,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
     log,
     vscode.commands.registerCommand('prNavigator.openPullRequest', async (number?: unknown, repository?: RepositoryChoice) => {
       try {
-        return await openPullRequest(environment, client, store, windows, typeof number === 'number' ? number : undefined, repository);
+        return await openPullRequest(environment, client, store, windows, repositories, typeof number === 'number' ? number : undefined, repository);
       } catch (error) {
         report(error);
         return undefined;
@@ -60,7 +62,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
     closing = () => review.finish.closed();
     return context.extensionMode === vscode.ExtensionMode.Test ? review : undefined;
   }
-  const { list, disposable } = registerPullRequestList(environment, log);
+  const { list, disposable } = registerPullRequestList(environment, repositories, log, report);
   const storedReviews = new StoredReviews(store, environment, windows, client, log, report);
   context.subscriptions.push(disposable, storedReviews.register());
   void windows.welcomeBack();

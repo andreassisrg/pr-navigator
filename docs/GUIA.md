@@ -48,6 +48,19 @@ code --uninstall-extension andreassisrg.pr-reviewer
 
 > **Por que ele pergunta?** O PR é código de outra pessoa. Para navegar, as extensões de linguagem precisam analisá-lo, e algumas executam partes dele, como os scripts do Gradle. Ler e comentar funciona sem confiar.
 
+### Vários repositórios na mesma pasta
+
+Se você abre uma pasta que não é um repositório, mas guarda vários dentro dela, não precisa abrir cada um:
+
+1. No explorador de arquivos, clique com o botão direito na pasta de um dos repositórios.
+2. Escolha **Abrir no PR Navigator** (**Open in PR Navigator**, se o seu VS Code estiver em inglês).
+
+A lista passa a mostrar os PRs desse repositório, com o nome dele no título, e a pasta continua aberta. Para trocar, faça o mesmo em outro. A escolha fica guardada, inclusive ao voltar de uma revisão.
+
+O item aparece só em repositórios, até três níveis abaixo da pasta aberta.
+
+### O que acontece com a janela
+
 Trocar de projeto recarrega a janela. Se houver terminal em uso, depuração ou arquivo não salvo, a extensão avisa antes e oferece abrir a revisão em uma janela nova.
 
 Seu clone, sua branch e suas mudanças não são alterados. A revisão usa uma cópia separada, só de leitura.

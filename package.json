@@ -50,6 +50,10 @@
         "category": "PR Navigator"
       },
       {
+        "command": "prNavigator.openRepository",
+        "title": "%openRepository%"
+      },
+      {
         "command": "prNavigator.refreshPullRequests",
         "title": "Refresh Pull Requests",
         "category": "PR Navigator",
@@ -268,6 +272,11 @@
         "when": "prNavigator.listState == noRepository"
       },
       {
+        "view": "prNavigator.pullRequests",
+        "contents": "This folder contains Git repositories. Right-click one of them in the explorer to open it in PR Navigator.\n[Show Explorer](command:workbench.view.explorer)",
+        "when": "prNavigator.listState == severalRepositories"
+      },
+      {
         "view": "prNavigator.conflicts",
         "contents": "This branch has conflicts with its base branch.\n[Resolve Conflicts](command:prNavigator.resolveConflicts)",
         "when": "prNavigator.conflictState == found"
@@ -279,6 +288,13 @@
       }
     ],
     "menus": {
+      "explorer/context": [
+        {
+          "command": "prNavigator.openRepository",
+          "when": "explorerResourceIsFolder && !prNavigator.reviewWindow && resourcePath in prNavigator.repositoryFolders",
+          "group": "2_workspace@100"
+        }
+      ],
       "view/title": [
         {
           "command": "prNavigator.refreshPullRequests",
@@ -342,6 +358,10 @@
         }
       ],
       "commandPalette": [
+        {
+          "command": "prNavigator.openRepository",
+          "when": "false"
+        },
         {
           "command": "prNavigator.installDependencies",
           "when": "prNavigator.reviewWindow"
