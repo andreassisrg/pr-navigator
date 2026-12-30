@@ -3,12 +3,13 @@ import { createHash } from 'node:crypto';
 import { cpSync, createWriteStream, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { downloadAndUnzipVSCode, resolveCliArgsFromVSCodeExecutablePath, runTests } from '@vscode/test-electron';
+import { resolveCliArgsFromVSCodeExecutablePath, runTests } from '@vscode/test-electron';
 import { SessionStore } from '../../src/review/session';
 import { git, write } from '../fixtures';
 import { emulateFocus, freePort } from '../integration/focus';
 import { otherProjects } from './otherProjects';
 import { projects, type Project } from './projects';
+import { download } from '../download';
 import { extensionId } from '../extensionId';
 
 /** Runs the real language extensions over a review of each project, on macOS or Linux. */
@@ -109,19 +110,6 @@ async function userSettings(stage: string, root: string, caches: string): Promis
     return { ...quiet, 'go.alternateTools': { gopls: join(root, 'gopls') } };
   }
   return quiet;
-}
-
-/** Downloads VS Code. The network of the machines of GitHub fails now and then. */
-async function download(): Promise<string> {
-  for (let attempt = 1; ; attempt++) {
-    try {
-      return await downloadAndUnzipVSCode(process.env['VSCODE_TEST_VERSION'] ?? 'stable');
-    } catch (error) {
-      if (attempt === 3) throw error;
-      console.error(error);
-      await new Promise((done) => setTimeout(done, 10_000));
-    }
-  }
 }
 
 async function run(stage: string, vscodeExecutablePath: string): Promise<void> {

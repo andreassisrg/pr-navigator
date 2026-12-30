@@ -4,10 +4,11 @@ import type { AddressInfo } from 'node:net';
 import { availableParallelism } from 'node:os';
 import { join, relative, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import { downloadAndUnzipVSCode, runTests } from '@vscode/test-electron';
+import { runTests } from '@vscode/test-electron';
+import { download } from '../download';
 import { emulateFocus, freePort } from './focus';
 import { SessionStore } from '../../src/review/session';
-import { createConflicts, createFixture, forcePush, git, push, removeFixture } from '../fixtures';
+import { createConflicts, createFixture, forcePush, git, push, removeFixture, write } from '../fixtures';
 import { createGallery, galleryRequest } from '../gallery';
 import { createMonorepo, monorepoRequest } from '../monorepo';
 import { FakePulls } from './fakePulls';
@@ -146,7 +147,10 @@ async function main(): Promise<void> {
       response.end();
       return;
     }
-    if (request.url === '/repos/octo/demo/pulls?state=open&per_page=100&page=1' && mode !== 'ok') {
+    // The folder suite runs at the same time as the list suite, whose failures are not meant for it.
+    const inFolder = request.url?.startsWith('/folder/') ?? false;
+    if (inFolder) request.url = request.url?.slice('/folder'.length);
+    if (!inFolder && request.url === '/repos/octo/demo/pulls?state=open&per_page=100&page=1' && mode !== 'ok') {
       const failure = failures[mode];
       if (failure) response.writeHead(...failure).end('{}');
       else request.socket.destroy();
@@ -159,7 +163,7 @@ async function main(): Promise<void> {
     const routes: Record<string, unknown> = {
       ...galleryRoutes(gallery.headSha, overviewMode === 'overview-finished'),
       '/repos/octo/demo/pulls/7': {
-        number: 7, title: 'Modernize', state: mode === 'closed' ? 'closed' : 'open', html_url: 'https://github.com/octo/demo/pull/7', user: { login: 'someone' },
+        number: 7, title: 'Modernize', state: !inFolder && mode === 'closed' ? 'closed' : 'open', html_url: 'https://github.com/octo/demo/pull/7', user: { login: 'someone' },
         base: { ref: 'main', sha: fixture.baseSha }, head: { sha: fixture.headSha },
       },
       [`/repos/octo/demo/compare/main...${fixture.headSha}`]: { merge_base_commit: { sha: fixture.baseSha } },
@@ -177,7 +181,7 @@ async function main(): Promise<void> {
   const resultFile = join(fixture.root, 'workspace-file');
 
   // Downloaded once up front: parallel launches would extract over each other.
-  const vscodeExecutablePath = await downloadAndUnzipVSCode(process.env['VSCODE_TEST_VERSION'] ?? 'stable');
+  const vscodeExecutablePath = await download();
 
   const inTurn = limiter(Math.max(2, Math.floor(availableParallelism() / 2)));
   const launch = (stage: string, target: string, userData = 'u', trusted = true, api = '', trust = true, fetchUrl = fixture.remote) => inTurn(async () => {
@@ -229,7 +233,11 @@ async function main(): Promise<void> {
   };
   const independent: Record<string, () => Promise<void>> = {
     list: () => launch('list', listClone, 'l'),
-    folder: () => launch('folder', projects, 'f'),
+    folder: () => {
+      // The menus of macOS are out of reach for tests.
+      write(join(fixture.root, 'f', 'User'), { 'settings.json': '{ "window.menuStyle": "custom" }' });
+      return launch('folder', projects, 'f', true, '/folder');
+    },
     dependencies: async () => {
       const { workspaceFile } = await new SessionStore(storeOf('d')).prepare(monorepoRequest(monorepo));
       await launch('dependencies', workspaceFile, 'd');

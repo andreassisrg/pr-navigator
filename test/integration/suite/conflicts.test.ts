@@ -19,7 +19,7 @@ describe('resolving the conflicts of a pull request', () => {
     const input = vscode.window.tabGroups.activeTabGroup.activeTab?.input as { result?: vscode.Uri } | undefined;
     return input?.result;
   };
-  const opens = (name: string) => until(`the merge editor of ${name}`, () => mergeTab()?.path.endsWith(`/${name}`) || undefined, 10_000);
+  const opens = (name: string) => until(`the merge editor of ${name}`, () => mergeTab()?.path.endsWith(`/${name}`) || undefined);
   const conflict = (path: string) => review.conflicts.getChildren().find((node): node is Conflict => node !== 'push' && node.path === path)!;
   const type = async (text: string) => {
     const result = mergeTab()!;
@@ -29,6 +29,14 @@ describe('resolving the conflicts of a pull request', () => {
     const edit = new vscode.WorkspaceEdit();
     edit.replace(result, new vscode.Range(0, 0, document.lineCount, 0), text);
     assert.ok(await vscode.workspace.applyEdit(edit));
+  };
+  /** VS Code notices a moment after an edit that no conflict is left. Until then it asks, which nobody answers here. */
+  const accept = async () => {
+    const before = review.conflicts.notPushed;
+    await until('the result to be accepted', async () => {
+      await run('prNavigator.markConflictResolved');
+      return review.conflicts.notPushed > before || undefined;
+    });
   };
 
   before(async () => {
@@ -48,7 +56,7 @@ describe('resolving the conflicts of a pull request', () => {
     await opens('added.txt');
     assert.equal(review.conflicts.getChildren().length, 6);
     await type('one and two\n');
-    await run('prNavigator.markConflictResolved');
+    await accept();
     // Goes on with the next one.
     await opens('ação.ts');
     const { input1, input2, base } = vscode.window.tabGroups.activeTabGroup.activeTab?.input as Record<string, vscode.Uri>;
@@ -57,7 +65,7 @@ describe('resolving the conflicts of a pull request', () => {
     assert.match(await read(input1), /from the pull request/);
     assert.match(await read(input2), /from main/);
     await type('merged\n');
-    await run('prNavigator.markConflictResolved');
+    await accept();
     assert.equal(review.conflicts.notPushed, 2);
 
     await vscode.window.showTextDocument(vscode.Uri.joinPath(folder('PR #11'), 'src/ação.ts'));
